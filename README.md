@@ -223,6 +223,20 @@ const pushResult = gitPushConfigSchema.safeParse({
 - Git user identity configured (`user.name`, `user.email`)
 - The active branch has an upstream configured (`git push -u <remote> <branch>` once, or `git branch --set-upstream-to`) when you expect push to succeed
 
+## Review expectations
+
+A change can leave runtime behavior identical and still deserve a careful read, because a wrong value there is hard to notice after publication.
+
+- Configuration and metadata edits are reviewed as medium risk even when nothing executes differently: repository identity fields in `package.json` (`repository`, `bugs`, `homepage`), workflow files, hook configuration, build configuration.
+- A source change that alters an exported contract (actions, options, messages) additionally needs a differential run against the previous commit, so an unrequested change in a sibling command shows up.
+- Anything touching credentials, permissions, stored data or delivery is high risk regardless of its size.
+
+A pull request for a configuration or metadata change carries its own evidence:
+
+- a search showing the previous value is gone from the tracked tree;
+- a readback of the new value, parsed rather than eyeballed;
+- the full check suite and the pre-commit hook passing.
+
 ## Decisions
 
 **Why publish to the configured upstream instead of `git push origin HEAD`?**
