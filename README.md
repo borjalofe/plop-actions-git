@@ -267,11 +267,16 @@ interactive generators, not gatekeeping pipelines.
 ## Evidence of quality
 
 ```bash
-pnpm install
-pnpm check   # lint + test + build
+pnpm install   # also activates the versioned git hook
+pnpm check     # lint + test + build
 ```
 
-Also: Vitest, Biome, lefthook, GitHub Actions (CI, CodeQL, audit, Dependabot, release with npm provenance).
+The pre-commit hook is `.githooks/pre-commit`, a two-line script that runs
+`biome check --staged` on the staged files. `pnpm install` activates it by
+setting `core.hooksPath`; run `pnpm hooks:install` to activate it again in a
+clone where the install step was skipped.
+
+Also: Vitest, Biome, GitHub Actions (CI, CodeQL, audit, Dependabot, release with npm provenance).
 
 ## Lessons learned
 
