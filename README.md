@@ -258,6 +258,10 @@ Commit already happened. Aborting the generator after a network blip strands the
 
 **Alternatives considered:** husky-only hooks (do not help Plop mid-generator); GitHub Action for commit (wrong layer); `simple-git` vs `child_process` (pack uses explicit git CLI for transparency).
 
+The decisions above, and the ones the code carries without a README entry, are
+recorded as [architecture decision records](docs/adr/) in the order they were
+taken.
+
 ## Trade-offs and limitations
 
 The branch must have an upstream configured for the push to run; the action
