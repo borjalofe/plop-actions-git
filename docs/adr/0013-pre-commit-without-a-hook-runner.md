@@ -1,8 +1,9 @@
 # 0013. Run the repository pre-commit check from a versioned Git hook
 
-- Status: Proposed (pull request #20)
+- Status: Accepted
 - Date: 2026-11-28
 - Introduced by: `58129ce` (run the pre-commit hook from a versioned git hook)
+- Merged by: `8e46104` (merge of pull request #20)
 - Supersedes: [0002](0002-pre-commit-through-a-hook-runner.md)
 
 ## Context

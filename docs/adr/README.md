@@ -12,7 +12,8 @@ Status values used here:
 
 - `Accepted`: the decision is in the repository and still governs the code.
 - `Superseded`: the decision was replaced; the replacing record is named.
-- `Proposed`: the decision exists in an open pull request only.
+- `Proposed`: the decision exists in an open pull request only. No record is in
+  that state today.
 
 | # | Date | Decision | Status |
 | --- | --- | --- | --- |
@@ -28,7 +29,7 @@ Status values used here:
 | [0010](0010-push-the-configured-upstream.md) | 2026-11-26 | Publish the configured upstream of the active branch, softly | Accepted |
 | [0011](0011-actions-as-thin-layers.md) | 2026-11-27 | Build the three actions as thin layers over one implementation | Accepted |
 | [0012](0012-distinguish-hook-rejection-from-git-failure.md) | 2026-11-27 | Distinguish a hook rejection from a Git failure | Accepted |
-| [0013](0013-pre-commit-without-a-hook-runner.md) | 2026-11-28 | Run the repository pre-commit check from a versioned Git hook | Proposed |
+| [0013](0013-pre-commit-without-a-hook-runner.md) | 2026-11-28 | Run the repository pre-commit check from a versioned Git hook | Accepted |
 
 ## Where the ordering comes from
 
