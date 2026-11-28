@@ -1,0 +1,4 @@
+#!/bin/sh
+# Repository pre-commit hook. Activated by `pnpm install` (prepare script) or
+# `pnpm hooks:install`, both of which set `core.hooksPath` to this directory.
+exec ./node_modules/.bin/biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true
