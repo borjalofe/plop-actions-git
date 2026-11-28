@@ -52,11 +52,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/borjalofe/plop-pack-git-commit.git"
+    "url": "git+https://github.com/borjalofe/plop-actions-git.git"
   },
   "bugs": {
-    "url": "https://github.com/borjalofe/plop-pack-git-commit/issues"
+    "url": "https://github.com/borjalofe/plop-actions-git/issues"
   },
-  "homepage": "https://github.com/borjalofe/plop-pack-git-commit#readme",
+  "homepage": "https://github.com/borjalofe/plop-actions-git#readme",
   "keywords": ["plop", "plopjs", "git", "commit", "generator"]
 }
