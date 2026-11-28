@@ -1,4 +1,4 @@
-# 0011. Build the three actions as thin layers over one implementation
+# 0012. Build the three actions as thin layers over one implementation
 
 - Status: Accepted
 - Date: 2026-11-27

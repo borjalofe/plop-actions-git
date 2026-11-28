@@ -1,6 +1,6 @@
 # 0009. Push `origin` after committing
 
-- Status: Superseded by [0010](0010-push-the-configured-upstream.md)
+- Status: Superseded by [0011](0011-push-the-configured-upstream.md)
 - Date: 2026-06-11
 - Introduced by: `6902b62` (add push to origin after commit)
 - Replaced by: `7f3baf5` (publish the active branch to its configured upstream)

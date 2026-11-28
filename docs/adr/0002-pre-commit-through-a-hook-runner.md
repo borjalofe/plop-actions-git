@@ -1,6 +1,6 @@
 # 0002. Run the repository pre-commit check through a hook runner
 
-- Status: Superseded by [0013](0013-pre-commit-without-a-hook-runner.md)
+- Status: Superseded by [0014](0014-pre-commit-without-a-hook-runner.md)
 - Date: 2026-06-11
 - Introduced by: `c95a565` (add biome and lefthook configuration)
 - Removed by: `58129ce` (run the pre-commit hook from a versioned git hook)

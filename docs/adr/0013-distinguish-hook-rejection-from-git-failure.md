@@ -1,4 +1,4 @@
-# 0012. Distinguish a hook rejection from a Git failure
+# 0013. Distinguish a hook rejection from a Git failure
 
 - Status: Accepted
 - Date: 2026-11-27

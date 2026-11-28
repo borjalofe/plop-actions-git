@@ -1,4 +1,4 @@
-# 0013. Run the repository pre-commit check from a versioned Git hook
+# 0014. Run the repository pre-commit check from a versioned Git hook
 
 - Status: Accepted
 - Date: 2026-11-28

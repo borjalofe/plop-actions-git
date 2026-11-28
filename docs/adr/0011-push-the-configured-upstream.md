@@ -1,4 +1,4 @@
-# 0010. Publish the configured upstream of the active branch, softly
+# 0011. Publish the configured upstream of the active branch, softly
 
 - Status: Accepted
 - Date: 2026-11-26
@@ -32,6 +32,9 @@ instead of a thrown error, and the combined action reports it as a warning.
 - A missing upstream means the action cannot publish at all and says so.
 - After a successful commit, a network failure leaves the commit in place and is
   reported, not rolled back: the caller decides whether that is fatal.
+
+This record is the soft half of the rule stated in 0010: the push reports and
+never aborts.
 
 ## Evidence
 
