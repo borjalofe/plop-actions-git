@@ -2,4 +2,4 @@ pre-commit:
   commands:
     biome:
       glob: "*.{js,ts,json,yml,yaml,md}"
-      run: pnpm biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      run: ./node_modules/.bin/biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
