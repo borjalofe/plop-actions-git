@@ -47,6 +47,35 @@ async function currentBranch(repoPath: string): Promise<string> {
   return stdout.trim();
 }
 
+const identityEnv = {
+  GIT_AUTHOR_NAME: "Test User",
+  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_COMMITTER_NAME: "Test User",
+  GIT_COMMITTER_EMAIL: "test@example.com",
+} as const;
+
+/**
+ * Run with an explicit committer identity. The temporary directory is not a
+ * repository yet, so `git config --local` cannot carry it, and reading the
+ * machine identity would make these tests pass or fail by environment.
+ */
+async function withIdentity<T>(body: () => Promise<T>): Promise<T> {
+  const saved = Object.entries(identityEnv).map(([key]) => [key, process.env[key]] as const);
+  Object.assign(process.env, identityEnv);
+
+  try {
+    return await body();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+}
+
 describe("init action", () => {
   it("creates the repository on the requested branch and creates no commit", async () => {
     const repoPath = await createTempDir("plop-git-init-");
@@ -74,14 +103,16 @@ describe("init action", () => {
       await writeFile(path.join(repoPath, "seed.txt"), "seed\n");
 
       const run = await action("init");
-      const message = await run(
-        {},
-        {
-          path: repoPath,
-          initialBranch: "main",
-          initialMessage: "Initial commit",
-          verbose,
-        },
+      const message = await withIdentity(() =>
+        run(
+          {},
+          {
+            path: repoPath,
+            initialBranch: "main",
+            initialMessage: "Initial commit",
+            verbose,
+          },
+        ),
       );
 
       expect(message).toBe("Initialized repository on main and committed: Initial commit");
@@ -163,6 +194,12 @@ describe("init action", () => {
     process.env.GIT_CONFIG_GLOBAL = path.join(configHome, "gitconfig");
     process.env.GIT_CONFIG_SYSTEM = path.join(configHome, "gitconfig-system");
     process.env.HOME = configHome;
+    const inheritedIdentity = Object.keys(identityEnv).map(
+      (key) => [key, process.env[key]] as const,
+    );
+    for (const key of Object.keys(identityEnv)) {
+      delete process.env[key];
+    }
 
     try {
       const run = await action("init");
@@ -178,6 +215,13 @@ describe("init action", () => {
       process.env.GIT_CONFIG_GLOBAL = original.global;
       process.env.GIT_CONFIG_SYSTEM = original.system;
       process.env.HOME = original.home;
+      for (const [key, value] of inheritedIdentity) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+      }
     }
   });
 
