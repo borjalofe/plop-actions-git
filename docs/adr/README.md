@@ -31,6 +31,7 @@ Status values used here:
 | [0012](0012-actions-as-thin-layers.md) | 2026-11-27 | Build the three actions as thin layers over one implementation | Accepted |
 | [0013](0013-distinguish-hook-rejection-from-git-failure.md) | 2026-11-27 | Distinguish a hook rejection from a Git failure | Accepted |
 | [0014](0014-pre-commit-without-a-hook-runner.md) | 2026-11-28 | Run the repository pre-commit check from a versioned Git hook | Accepted |
+| [0015](0015-create-the-repository-instead-of-requiring-it.md) | 2026-11-29 | Create the repository instead of requiring it | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
@@ -53,6 +54,7 @@ that day they are ordered by the commit that introduced them:
 | `0d7c700` separate commit and push actions | 0012 |
 | `ada4125` report actionable commit hook failures | 0013 |
 | `58129ce` run the pre-commit hook from a versioned git hook | 0014 |
+| `ef8ba29` add an init action that creates a repository | 0015 |
 
 ## Adding a record
 
