@@ -1,8 +1,8 @@
 # plop-actions-git
 
-PlopJS action pack for git commits and pushes, with the steps available separately: `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
+PlopJS action pack for git initialization, commits and pushes, with the steps available separately: `init` to create the repository, `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
 
-Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), but focused on committing existing or generated files in an already initialized repository.
+Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), which covers only repository creation. The `init` action here matches that scope, and the commit and push actions extend it so one generator can create the repository, commit into it and publish it.
 
 ## Built with
 
@@ -19,7 +19,7 @@ Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-ini
 
 ## Problem
 
-`plop-pack-git-init` covers "create a repo". After generators write files into a vault or project that already has git, I still had to stage, commit, and push by hand. That break in the flow is exactly where Plop should finish the job.
+`plop-pack-git-init` covers "create a repo". After generators write files into a vault or project, I still had to stage, commit, and push by hand, and when the output was a new directory, create the repository first. That break in the flow is exactly where Plop should finish the job.
 
 ## Who uses it
 
@@ -28,9 +28,9 @@ Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-ini
 
 ## Scope
 
-**Includes:** Plop actions `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
+**Includes:** Plop actions `init` (create the repository on an explicit initial branch, with an optional initial commit), `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
 
-**Does not include:** fail-hard push; automatic upstream creation (the action never runs `push -u` or invents a destination); force push.
+**Does not include:** fail-hard push; automatic upstream creation (no action runs `push -u` or invents a destination); repository identity seeding; remote configuration; force push.
 
 ## How to run it
 
@@ -71,12 +71,36 @@ module.exports = function (plop) {
 
 | Action | Stages | Creates a commit | Pushes |
 |--------|--------|------------------|--------|
+| `init` | `all`, only with `initialMessage` | only with `initialMessage` | never |
 | `commit` | `files` or `all` | yes | never |
 | `push` | never | never | yes |
 | `commit-and-push` | `files` or `all` | yes | yes |
 | `gitCommit` | `files` or `all` | yes | yes |
 
-`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`.
+`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`. `init` never re-initializes a directory that is already a repository unless you set `skipIfExists: false`.
+
+### Create the repository first
+
+```js
+{
+  type: "init",
+  path: "./output",
+  initialBranch: "main",
+  initialMessage: "Initial commit",
+}
+```
+
+Without `initialMessage` the action only creates the repository and returns
+`Initialized repository on main`, leaving the first commit to a following
+`commit` or `commit-and-push` action:
+
+```js
+[
+  { type: "add", path: "./output/package.json", template: "{}\n" },
+  { type: "init", path: "./output" },
+  { type: "commit", path: "./output", message: "Initial commit", all: true },
+]
+```
 
 ### Commit specific file(s)
 
@@ -116,6 +140,18 @@ This runs `git add -A` before committing.
 The push action never stages and never creates a commit, even when the working tree has pending changes. It publishes the branch's configured upstream and resolves with a warning when there is no destination (missing upstream, detached HEAD, missing remote) instead of inventing one.
 
 ## Options
+
+The `init` action accepts:
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `path` | `string` | `process.cwd()` | Directory to initialize as a repository |
+| `initialBranch` | `string` | `main` | First branch, passed to `git init -b` |
+| `initialMessage` | `string` | — | When set, stage everything and create the initial commit |
+| `skipIfExists` | `boolean` | `true` | Resolve instead of failing when `path/.git` already exists |
+| `verbose` | `boolean` | `false` | Stream git output to the terminal |
+
+`init` returns `Initialized repository on <branch>`, `Initialized repository on <branch> and committed: <message>`, or `Repository already initialized: <path>`.
 
 The `commit`, `commit-and-push` and `gitCommit` actions accept the same options:
 
@@ -204,7 +240,17 @@ push action leaves HEAD untouched.
 ## Schema export
 
 ```ts
-import { gitCommitConfigSchema, gitPushConfigSchema } from "plop-actions-git";
+import {
+  gitCommitConfigSchema,
+  gitInitConfigSchema,
+  gitPushConfigSchema,
+} from "plop-actions-git";
+
+const initResult = gitInitConfigSchema.safeParse({
+  path: "./output",
+  initialBranch: "main",
+  initialMessage: "Initial commit",
+});
 
 const result = gitCommitConfigSchema.safeParse({
   path: process.cwd(),
@@ -219,8 +265,8 @@ const pushResult = gitPushConfigSchema.safeParse({
 
 ## Requirements
 
-- `git` available in `PATH`
-- Git user identity configured (`user.name`, `user.email`)
+- `git` 2.28 or newer in `PATH`, the first version that accepts `git init -b`
+- Git user identity configured (`user.name`, `user.email`) whenever a commit is created, including `init` with `initialMessage`
 - The active branch has an upstream configured (`git push -u <remote> <branch>` once, or `git branch --set-upstream-to`) when you expect push to succeed
 
 ## Review expectations
@@ -264,8 +310,8 @@ taken.
 
 ## Trade-offs and limitations
 
-The branch must have an upstream configured for the push to run; the action
-never creates one. Soft push failures vs strict CI. Package optimises
+The branch must have an upstream configured for the push to run; no action
+creates one. Soft push failures vs strict CI. Package optimises
 interactive generators, not gatekeeping pipelines.
 
 ## Evidence of quality

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `init` action: creates the repository on an explicit initial branch
+  (`git init -b`, default `main`), optionally stages everything and creates one
+  initial commit, and resolves instead of failing when the directory is already
+  a repository. Returns `Initialized repository on <branch>`, `Initialized
+  repository on <branch> and committed: <message>`, or `Repository already
+  initialized: <path>`.
+
 ### Changed
 
 - `gitCommit` now publishes the active branch to the upstream configured for

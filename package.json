@@ -1,7 +1,7 @@
 {
   "name": "plop-actions-git",
   "version": "0.1.1",
-  "description": "PlopJS action pack to stage, commit, and push changes with git",
+  "description": "PlopJS action pack to initialize a repository, then stage, commit, and push changes with git",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -58,5 +58,5 @@
     "url": "https://github.com/borjalofe/plop-actions-git/issues"
   },
   "homepage": "https://github.com/borjalofe/plop-actions-git#readme",
-  "keywords": ["plop", "plopjs", "git", "commit", "generator"]
+  "keywords": ["plop", "plopjs", "git", "init", "commit", "generator"]
 }

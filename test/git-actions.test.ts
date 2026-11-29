@@ -81,14 +81,14 @@ async function localCommitCount(repoPath: string): Promise<string> {
 }
 
 describe("registered plop actions", () => {
-  it("registers the commit, push, commit-and-push and gitCommit action types", async () => {
+  it("registers the init, commit, push, commit-and-push and gitCommit action types", async () => {
     const plop: NodePlopAPI = await nodePlop("");
     registerGitCommitPack(plop);
 
-    expect(plop.getActionTypeList()).toEqual(
-      expect.arrayContaining(["commit", "push", "commit-and-push", "gitCommit"]),
-    );
-    for (const name of ["commit", "push", "commit-and-push", "gitCommit"]) {
+    const registered = ["init", "commit", "push", "commit-and-push", "gitCommit"];
+    expect(plop.getActionTypeList()).toEqual(expect.arrayContaining(registered));
+    expect(registered).toHaveLength(5);
+    for (const name of registered) {
       expect(typeof plop.getActionType(name)).toBe("function");
     }
   });
