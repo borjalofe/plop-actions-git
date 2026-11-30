@@ -375,7 +375,10 @@ pnpm build
 | `CodeQL` | push/PR + weekly | static analysis for TypeScript/JavaScript |
 | `Release` | GitHub Release published | verify tag, `pnpm check`, publish to npm |
 
-Dependabot opens weekly PRs to update dependencies.
+Dependabot opens weekly PRs to update dependencies and the action versions the
+workflows pin, after a cooldown of 7 days for minor and patch updates and 30 days
+for majors. The action bumps arrive as one grouped PR for minor and patch, and as
+individual PRs for majors, so a major never hides inside an unrelated group.
 
 ### Security releases (automated)
 
