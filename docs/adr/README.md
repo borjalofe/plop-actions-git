@@ -34,6 +34,7 @@ Status values used here:
 | [0015](0015-create-the-repository-instead-of-requiring-it.md) | 2026-11-29 | Create the repository instead of requiring it | Accepted |
 | [0016](0016-seed-the-identity-in-the-created-repository.md) | 2026-11-29 | Seed the identity inside the repository the action creates | Accepted |
 | [0017](0017-upgrade-the-development-toolchain.md) | 2026-11-30 | Upgrade the development toolchain and stop at TypeScript 6 | Accepted |
+| [0018](0018-declare-the-upstream-as-branch-configuration.md) | 2026-11-30 | Declare the upstream of a generated repository as branch configuration | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
@@ -59,6 +60,7 @@ that day they are ordered by the commit that introduced them:
 | `ef8ba29` add an init action that creates a repository | 0015 |
 | `fa40f68` seed the repository identity from author | 0016 |
 | `7104b1c` upgrade the development toolchain to the current majors | 0017 |
+| `3853580` add a remote action that makes a repository publishable | 0018 |
 
 ## Adding a record
 
