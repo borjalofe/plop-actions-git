@@ -15,9 +15,11 @@ export type UpstreamPushOutcome =
   | { ok: false; skipped: boolean; detail: string };
 
 /**
- * Current branch name, or null when HEAD is detached.
+ * Current branch name, or null when HEAD is detached. Exported for the remote
+ * action: "HEAD is detached" is one rule with one implementation, and the
+ * differential run in the pull request covers the export.
  */
-async function currentBranch(repoPath: string, verbose: boolean): Promise<string | null> {
+export async function currentBranch(repoPath: string, verbose: boolean): Promise<string | null> {
   try {
     const { stdout } = await runGit(["symbolic-ref", "--quiet", "--short", "HEAD"], {
       cwd: repoPath,

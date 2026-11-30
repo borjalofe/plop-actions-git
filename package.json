@@ -1,7 +1,7 @@
 {
   "name": "plop-actions-git",
   "version": "0.1.1",
-  "description": "PlopJS action pack to initialize a repository, then stage, commit, and push changes with git",
+  "description": "PlopJS action pack to initialize a repository, configure its remote, then stage, commit, and push changes with git",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -66,6 +66,7 @@
     "git",
     "init",
     "commit",
+    "remote",
     "generator"
   ]
 }

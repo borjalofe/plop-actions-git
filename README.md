@@ -1,8 +1,8 @@
 # plop-actions-git
 
-PlopJS action pack for git initialization, commits and pushes, with the steps available separately: `init` to create the repository, `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
+PlopJS action pack for git initialization, remotes, commits and pushes, with the steps available separately: `init` to create the repository, `remote` to configure where it publishes, `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
 
-Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), which covers only repository creation. The `init` action here matches that scope, and the commit and push actions extend it so one generator can create the repository, commit into it and publish it.
+Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), which covers only repository creation. The `init` action here matches that scope, and the remote, commit and push actions extend it so one generator can create the repository, point it at a remote, commit into it and publish it.
 
 ## Built with
 
@@ -28,9 +28,9 @@ Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-ini
 
 ## Scope
 
-**Includes:** Plop actions `init` (create the repository on an explicit initial branch, with an optional initial commit), `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
+**Includes:** Plop actions `init` (create the repository on an explicit initial branch, with an optional initial commit and an optional identity), `remote` (create or repoint a remote and write the upstream of the active branch), `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
 
-**Does not include:** fail-hard push; automatic upstream creation (no action runs `push -u` or invents a destination); repository identity seeding; remote configuration; force push.
+**Does not include:** fail-hard push; push-side upstream options (no action runs `push -u`, discovers a host, or invents a destination); creating the repository on a host; force push; credential handling.
 
 ## How to run it
 
@@ -72,12 +72,13 @@ module.exports = function (plop) {
 | Action | Stages | Creates a commit | Pushes |
 |--------|--------|------------------|--------|
 | `init` | `all`, only with `initialMessage` | only with `initialMessage` | never |
+| `remote` | never | never | never |
 | `commit` | `files` or `all` | yes | never |
 | `push` | never | never | yes |
 | `commit-and-push` | `files` or `all` | yes | yes |
 | `gitCommit` | `files` or `all` | yes | yes |
 
-`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`. `init` never re-initializes a directory that is already a repository unless you set `skipIfExists: false`.
+`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`. `init` never re-initializes a directory that is already a repository unless you set `skipIfExists: false`. `remote` writes configuration only: it records the remote and the branch upstream, never contacts the host, and leaves a remote that already points at the URL untouched.
 
 ### Create the repository first
 
@@ -145,6 +146,37 @@ This runs `git add -A` before committing.
 
 The push action never stages and never creates a commit, even when the working tree has pending changes. It publishes the branch's configured upstream and resolves with a warning when there is no destination (missing upstream, detached HEAD, missing remote) instead of inventing one.
 
+### Configure the remote and publish
+
+A repository created by `init` has no remote and no upstream, so `push` has
+nothing to resolve. The `remote` action records both, and the same run can then
+publish:
+
+```js
+[
+  { type: "add", path: "./output/package.json", template: "{}\n" },
+  {
+    type: "init",
+    path: "./output",
+    initialMessage: "Initial commit",
+    author: { name: "Plop Generator", email: "generator@localhost" },
+  },
+  { type: "remote", path: "./output", url: "git@github.com:owner/project.git" },
+  { type: "commit-and-push", path: "./output", message: "feat: initial output", all: true },
+]
+```
+
+`remote` runs `git remote add` when the remote does not exist and
+`git remote set-url` when it exists with a different URL, then writes
+`branch.<branch>.remote` and `branch.<branch>.merge` so the push actions resolve
+that destination. It makes no network call and does not validate that the URL is
+reachable: an unreachable URL fails later, at push time, with git's own
+diagnostics.
+
+`name` defaults to `origin` and `branch` defaults to the current branch. On a
+detached HEAD the action throws before writing anything, instead of adding a
+remote and then failing to name a branch.
+
 ## Options
 
 The `init` action accepts:
@@ -186,6 +218,20 @@ The `push` action accepts only:
 |--------|------|---------|-------------|
 | `path` | `string` | `process.cwd()` | Repository path |
 | `verbose` | `boolean` | `false` | Stream git output to the terminal |
+
+The `remote` action accepts:
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `path` | `string` | `process.cwd()` | Repository path |
+| `name` | `string` | `origin` | Remote name written to the repository config |
+| `url` | `string` | required | Remote URL, written verbatim |
+| `branch` | `string` | current branch | Branch whose upstream is written |
+| `verbose` | `boolean` | `false` | Stream git output to the terminal |
+
+`remote` returns `Configured remote <name> -> <url>; upstream <name>/<branch>`,
+`Updated remote <name> -> <url>; upstream <name>/<branch>`, or
+`Remote <name> already points at <url>; upstream <name>/<branch>`.
 
 `push` returns `Pushed to <remote>/<remote-branch>` on success and `Push skipped: ...` or `Push failed: ...` when it resolves without publishing. The combined actions return `Committed and pushed to ...` on success, `Committed; push skipped/failed: ...` on soft warnings, and `Nothing to commit` when `skipEmpty` resolves an empty run.
 
@@ -258,6 +304,7 @@ import {
   gitCommitConfigSchema,
   gitInitConfigSchema,
   gitPushConfigSchema,
+  gitRemoteConfigSchema,
 } from "plop-actions-git";
 
 const initResult = gitInitConfigSchema.safeParse({
@@ -276,13 +323,18 @@ const result = gitCommitConfigSchema.safeParse({
 const pushResult = gitPushConfigSchema.safeParse({
   path: process.cwd(),
 });
+
+const remoteResult = gitRemoteConfigSchema.safeParse({
+  path: "./output",
+  url: "git@github.com:owner/project.git",
+});
 ```
 
 ## Requirements
 
 - `git` 2.28 or newer in `PATH`, the first version that accepts `git init -b`
 - Git user identity configured (`user.name`, `user.email`) whenever a commit is created, including `init` with `initialMessage`, unless the action that creates the repository seeds it with `author`; no action reads or writes global or system configuration
-- The active branch has an upstream configured (`git push -u <remote> <branch>` once, or `git branch --set-upstream-to`) when you expect push to succeed
+- The active branch has an upstream configured (`git push -u <remote> <branch>` once, `git branch --set-upstream-to`, or the `remote` action) when you expect push to succeed
 
 ## Review expectations
 
@@ -317,6 +369,16 @@ Generators often run when the working tree did not change. Failing the whole Plo
 
 Commit already happened. Aborting the generator after a network blip strands the user mid-flow. CI that needs strict push should call git itself or wrap the action.
 
+**Why does `remote` write branch configuration instead of adding options to `push`?**
+
+The destination already has a home in git: `branch.<name>.remote` and
+`branch.<name>.merge`. Writing those two keys keeps one resolver and one
+meaning, so `push` stays a publisher that never changes configuration, which is
+what ADR 0011 decided and this action leaves untouched. Passing `remote` and
+`ref` to `push` instead would make one action configure and publish at the same
+time, and the same branch would carry two answers about where it goes. Recorded
+as [ADR 0018](docs/adr/0018-declare-the-upstream-as-branch-configuration.md).
+
 **Alternatives considered:** husky-only hooks (do not help Plop mid-generator); GitHub Action for commit (wrong layer); `simple-git` vs `child_process` (pack uses explicit git CLI for transparency).
 
 The decisions above, and the ones the code carries without a README entry, are
@@ -325,9 +387,10 @@ taken.
 
 ## Trade-offs and limitations
 
-The branch must have an upstream configured for the push to run; no action
-creates one. Soft push failures vs strict CI. Package optimises
-interactive generators, not gatekeeping pipelines.
+The branch must have an upstream configured for the push to run: the `remote`
+action writes it from a URL you pass, and no action runs `push -u`, discovers a
+host or creates the repository there. Soft push failures vs strict CI. Package
+optimises interactive generators, not gatekeeping pipelines.
 
 ## Evidence of quality
 
