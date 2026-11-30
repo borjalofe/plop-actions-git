@@ -1,3 +1,4 @@
+import type { GitInitAuthor } from "../schemas/git-init-config.js";
 import { isGitRepository, stageChangesAndCommit } from "./git-stage.js";
 import { runGit } from "./run-git.js";
 
@@ -5,6 +6,7 @@ export type InitRepositoryOptions = {
   repoPath: string;
   initialBranch: string;
   initialMessage?: string;
+  author?: GitInitAuthor;
   skipIfExists: boolean;
   verbose: boolean;
 };
@@ -28,7 +30,7 @@ export type InitRepositoryOutcome =
 export async function initializeRepository(
   options: InitRepositoryOptions,
 ): Promise<InitRepositoryOutcome> {
-  const { repoPath, initialBranch, initialMessage, skipIfExists, verbose } = options;
+  const { repoPath, initialBranch, initialMessage, author, skipIfExists, verbose } = options;
 
   if (await isGitRepository(repoPath)) {
     if (skipIfExists) {
@@ -39,6 +41,10 @@ export async function initializeRepository(
   }
 
   await runGit(["init", "-b", initialBranch], { cwd: repoPath, verbose, capture: true });
+
+  if (author !== undefined) {
+    await seedIdentity(repoPath, author, verbose);
+  }
 
   if (initialMessage === undefined) {
     return { kind: "initialized" };
@@ -53,4 +59,22 @@ export async function initializeRepository(
   );
 
   return { kind: "initialized-and-committed", message: initialMessage };
+}
+
+/**
+ * Write the identity into the repository config. No scope flag means the local
+ * config of the repository just created, which is why this runs after `git init`
+ * and never passes `--global` or `--system`: a generator may not mutate the
+ * operator's user-wide configuration.
+ *
+ * Seeding happens before the initial commit so the same values serve a commit
+ * this action creates and a `commit` action that follows it.
+ */
+async function seedIdentity(
+  repoPath: string,
+  author: GitInitAuthor,
+  verbose: boolean,
+): Promise<void> {
+  await runGit(["config", "user.name", author.name], { cwd: repoPath, verbose, capture: true });
+  await runGit(["config", "user.email", author.email], { cwd: repoPath, verbose, capture: true });
 }

@@ -54,6 +54,16 @@ const identityEnv = {
   GIT_COMMITTER_EMAIL: "test@example.com",
 } as const;
 
+function restoreEnv(saved: ReadonlyArray<readonly [string, string | undefined]>): void {
+  for (const [key, value] of saved) {
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+}
+
 /**
  * Run with an explicit committer identity. The temporary directory is not a
  * repository yet, so `git config --local` cannot carry it, and reading the
@@ -66,13 +76,38 @@ async function withIdentity<T>(body: () => Promise<T>): Promise<T> {
   try {
     return await body();
   } finally {
-    for (const [key, value] of saved) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
+    restoreEnv(saved);
+  }
+}
+
+/**
+ * Run with no global or system git config and no identity variables, the way a
+ * fresh container looks. Both the config file paths and the identity values are
+ * isolated, so a developer machine cannot make a test pass on its behalf.
+ */
+async function withIsolatedConfig<T>(body: () => Promise<T>): Promise<T> {
+  const configHome = await createTempDir("plop-git-init-home-");
+  const savedConfig = [
+    ["GIT_CONFIG_GLOBAL", process.env.GIT_CONFIG_GLOBAL],
+    ["GIT_CONFIG_SYSTEM", process.env.GIT_CONFIG_SYSTEM],
+    ["HOME", process.env.HOME],
+  ] as const;
+  const savedIdentity = Object.entries(identityEnv).map(
+    ([key]) => [key, process.env[key]] as const,
+  );
+
+  process.env.GIT_CONFIG_GLOBAL = path.join(configHome, "gitconfig");
+  process.env.GIT_CONFIG_SYSTEM = path.join(configHome, "gitconfig-system");
+  process.env.HOME = configHome;
+  for (const key of Object.keys(identityEnv)) {
+    delete process.env[key];
+  }
+
+  try {
+    return await body();
+  } finally {
+    restoreEnv(savedConfig);
+    restoreEnv(savedIdentity);
   }
 }
 
@@ -185,23 +220,8 @@ describe("init action", () => {
   it("throws git's own diagnostics when the initial commit has no identity, leaving files staged", async () => {
     const repoPath = await createTempDir("plop-git-init-");
     await writeFile(path.join(repoPath, "seed.txt"), "seed\n");
-    const configHome = await createTempDir("plop-git-init-home-");
-    const original = {
-      global: process.env.GIT_CONFIG_GLOBAL,
-      system: process.env.GIT_CONFIG_SYSTEM,
-      home: process.env.HOME,
-    };
-    process.env.GIT_CONFIG_GLOBAL = path.join(configHome, "gitconfig");
-    process.env.GIT_CONFIG_SYSTEM = path.join(configHome, "gitconfig-system");
-    process.env.HOME = configHome;
-    const inheritedIdentity = Object.keys(identityEnv).map(
-      (key) => [key, process.env[key]] as const,
-    );
-    for (const key of Object.keys(identityEnv)) {
-      delete process.env[key];
-    }
 
-    try {
+    await withIsolatedConfig(async () => {
       const run = await action("init");
       await expect(
         run({}, { path: repoPath, initialBranch: "main", initialMessage: "Initial commit" }),
@@ -211,18 +231,115 @@ describe("init action", () => {
       const status = await runGit(["status", "--porcelain"], { cwd: repoPath });
       expect(status.stdout).toContain("A  seed.txt");
       await expect(runGit(["rev-list", "--count", "HEAD"], { cwd: repoPath })).rejects.toThrow();
-    } finally {
-      process.env.GIT_CONFIG_GLOBAL = original.global;
-      process.env.GIT_CONFIG_SYSTEM = original.system;
-      process.env.HOME = original.home;
-      for (const [key, value] of inheritedIdentity) {
-        if (value === undefined) {
-          delete process.env[key];
-        } else {
-          process.env[key] = value;
-        }
-      }
-    }
+    });
+  });
+
+  it("seeds the identity from author so the initial commit works without one", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+    await writeFile(path.join(repoPath, "seed.txt"), "seed\n");
+
+    const message = await withIsolatedConfig(async () => {
+      const run = await action("init");
+      return run(
+        {},
+        {
+          path: repoPath,
+          initialBranch: "main",
+          initialMessage: "Initial commit",
+          author: { name: "Plop Generator", email: "generator@localhost" },
+        },
+      );
+    });
+
+    expect(message).toBe("Initialized repository on main and committed: Initial commit");
+    const count = await runGit(["rev-list", "--count", "HEAD"], { cwd: repoPath });
+    expect(count.stdout.trim()).toBe("1");
+    const name = await runGit(["config", "--local", "user.name"], { cwd: repoPath });
+    const email = await runGit(["config", "--local", "user.email"], { cwd: repoPath });
+    expect(name.stdout.trim()).toBe("Plop Generator");
+    expect(email.stdout.trim()).toBe("generator@localhost");
+  });
+
+  it("writes the identity to the repository only, never to global config", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+
+    await withIsolatedConfig(async () => {
+      const run = await action("init");
+      expect(
+        await run(
+          {},
+          { path: repoPath, author: { name: "Plop Generator", email: "generator@example.com" } },
+        ),
+      ).toBe("Initialized repository on main");
+
+      const email = await runGit(["config", "--local", "user.email"], { cwd: repoPath });
+      expect(email.stdout.trim()).toBe("generator@example.com");
+      const name = await runGit(["config", "--local", "user.name"], { cwd: repoPath });
+      expect(name.stdout.trim()).toBe("Plop Generator");
+      await expect(
+        runGit(["config", "--global", "user.email"], { cwd: repoPath }),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("seeds the identity for a commit that a later action creates", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+    await writeFile(path.join(repoPath, "seed.txt"), "seed\n");
+
+    const committed = await withIsolatedConfig(async () => {
+      const init = await action("init");
+      expect(
+        await init(
+          {},
+          { path: repoPath, author: { name: "Plop Generator", email: "generator@localhost" } },
+        ),
+      ).toBe("Initialized repository on main");
+
+      const commit = await action("commit");
+      return commit({}, { path: repoPath, message: "Seeded project", all: true });
+    });
+
+    expect(committed).toBe("Committed: Seeded project");
+  });
+
+  it("leaves the identity of an existing repository untouched on the skip path", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+    await seedRepository(repoPath);
+
+    const run = await action("init");
+    const message = await run(
+      {},
+      { path: repoPath, author: { name: "Plop Generator", email: "generator@localhost" } },
+    );
+
+    expect(message).toBe(`Repository already initialized: ${repoPath}`);
+    const email = await runGit(["config", "--local", "user.email"], { cwd: repoPath });
+    const name = await runGit(["config", "--local", "user.name"], { cwd: repoPath });
+    expect(email.stdout.trim()).toBe("test@example.com");
+    expect(name.stdout.trim()).toBe("Test User");
+  });
+
+  it("rejects a partial author before creating anything", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+    const run = await action("init");
+
+    await expect(run({}, { path: repoPath, author: { name: "Plop Generator" } })).rejects.toThrow(
+      /Invalid init config:.*author\.email/,
+    );
+    await expect(
+      run({}, { path: repoPath, author: { email: "generator@localhost" } }),
+    ).rejects.toThrow(/Invalid init config:.*author\.name/);
+    await expect(runGit(["rev-parse", "--git-dir"], { cwd: repoPath })).rejects.toThrow();
+  });
+
+  it("rejects an author whose email is not name@host", async () => {
+    const repoPath = await createTempDir("plop-git-init-");
+    const run = await action("init");
+
+    await expect(
+      run({}, { path: repoPath, author: { name: "Plop Generator", email: "not-an-email" } }),
+    ).rejects.toThrow(/Invalid init config:.*author\.email/);
+    await expect(runGit(["rev-parse", "--git-dir"], { cwd: repoPath })).rejects.toThrow();
   });
 
   it("throws an actionable config error for an empty initial branch", async () => {
