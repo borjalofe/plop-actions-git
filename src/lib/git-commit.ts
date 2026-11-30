@@ -1,4 +1,4 @@
-import { constants, access } from "node:fs/promises";
+import { access, constants } from "node:fs/promises";
 import path from "node:path";
 import { type RunGitFailure, runGit } from "./run-git.js";
 
@@ -46,11 +46,7 @@ function hookDiagnostics(failure: RunGitFailure): string {
   return stderr.length > 0 ? stderr : stdout;
 }
 
-async function commitRejection(
-  repoPath: string,
-  verbose: boolean,
-  failure: RunGitFailure,
-): Promise<Error> {
+async function commitRejection(repoPath: string, failure: RunGitFailure): Promise<Error> {
   const diagnostics = hookDiagnostics(failure);
   const output = `${failure.stderr ?? ""}\n${failure.stdout ?? ""}`;
   // Git prints no message of its own when a hook exits non-zero. A
@@ -95,7 +91,7 @@ export async function commitStagedChanges(
   } catch (error) {
     const failure = error as RunGitFailure;
     if (error instanceof Error && typeof failure.stderr === "string") {
-      throw await commitRejection(repoPath, verbose, failure);
+      throw await commitRejection(repoPath, failure);
     }
     throw error;
   }
