@@ -20,15 +20,6 @@ import {
   gitPushConfigSchema,
 } from "./schemas/git-push-config.js";
 
-export {
-  commitAction,
-  gitCommitAction,
-  gitCommitConfigSchema,
-  gitInitConfigSchema,
-  gitPushConfigSchema,
-  initAction,
-  pushAction,
-};
 export type {
   GitCommitActionConfig,
   GitCommitConfig,
@@ -37,6 +28,15 @@ export type {
   GitInitConfig,
   GitPushActionConfig,
   GitPushConfig,
+};
+export {
+  commitAction,
+  gitCommitAction,
+  gitCommitConfigSchema,
+  gitInitConfigSchema,
+  gitPushConfigSchema,
+  initAction,
+  pushAction,
 };
 
 export default function registerGitCommitPack(plop: NodePlopAPI): void {

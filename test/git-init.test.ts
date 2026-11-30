@@ -1,8 +1,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import nodePlop from "node-plop";
 import type { NodePlopAPI } from "node-plop";
+import nodePlop from "node-plop";
 import { afterEach, describe, expect, it } from "vitest";
 import registerGitCommitPack from "../src/index.js";
 import { runGit } from "../src/lib/run-git.js";
