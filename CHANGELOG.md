@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   local config of the repository the action creates, so a generator commits
   without a configured machine identity. Both fields are required together and
   the pair is validated before any repository is created.
+- `remote` action: adds a remote (or repoints an existing one) and writes the
+  branch upstream (`branch.<name>.remote`, `branch.<name>.merge`) that `push`
+  and `commit-and-push` resolve, so one generator can create a repository and
+  publish it. It performs no network operation and aborts before writing on a
+  detached HEAD. Returns `Configured remote <name> -> <url>; upstream
+  <name>/<branch>`, `Updated remote <name> -> <url>; upstream <name>/<branch>`,
+  or `Remote <name> already points at <url>; upstream <name>/<branch>`.
 
 ### Changed
 
