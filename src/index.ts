@@ -10,6 +10,7 @@ import {
 } from "./schemas/git-commit-config.js";
 import {
   type GitInitActionConfig,
+  type GitInitAuthor,
   type GitInitConfig,
   gitInitConfigSchema,
 } from "./schemas/git-init-config.js";
@@ -32,6 +33,7 @@ export type {
   GitCommitActionConfig,
   GitCommitConfig,
   GitInitActionConfig,
+  GitInitAuthor,
   GitInitConfig,
   GitPushActionConfig,
   GitPushConfig,

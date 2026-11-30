@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a repository. Returns `Initialized repository on <branch>`, `Initialized
   repository on <branch> and committed: <message>`, or `Repository already
   initialized: <path>`.
+- `init` option `author` (`name`, `email`): writes the commit identity into the
+  local config of the repository the action creates, so a generator commits
+  without a configured machine identity. Both fields are required together and
+  the pair is validated before any repository is created.
 
 ### Changed
 

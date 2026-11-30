@@ -87,8 +87,14 @@ module.exports = function (plop) {
   path: "./output",
   initialBranch: "main",
   initialMessage: "Initial commit",
+  author: { name: "Plop Generator", email: "generator@localhost" },
 }
 ```
+
+With `author` the pair is written into the config of the repository this action
+creates, local scope only. The generator then commits without depending on a
+configured machine identity, and the user's global configuration is never read
+or written.
 
 Without `initialMessage` the action only creates the repository and returns
 `Initialized repository on main`, leaving the first commit to a following
@@ -148,8 +154,16 @@ The `init` action accepts:
 | `path` | `string` | `process.cwd()` | Directory to initialize as a repository |
 | `initialBranch` | `string` | `main` | First branch, passed to `git init -b` |
 | `initialMessage` | `string` | — | When set, stage everything and create the initial commit |
+| `author.name` | `string` | — | Commit name written to the new repository's local config |
+| `author.email` | `string` | — | Commit address, `name@host`, written to the local config |
 | `skipIfExists` | `boolean` | `true` | Resolve instead of failing when `path/.git` already exists |
 | `verbose` | `boolean` | `false` | Stream git output to the terminal |
+
+Both `author` fields are required together and are validated before anything is
+created, so a partial author fails as `Invalid init config: ...`. The pair goes
+through `git config user.name` and `git config user.email` inside the new
+repository, without `--global` or `--system`, and only on the path that creates
+it: a directory that is already a repository keeps the identity it has.
 
 `init` returns `Initialized repository on <branch>`, `Initialized repository on <branch> and committed: <message>`, or `Repository already initialized: <path>`.
 
@@ -250,6 +264,7 @@ const initResult = gitInitConfigSchema.safeParse({
   path: "./output",
   initialBranch: "main",
   initialMessage: "Initial commit",
+  author: { name: "Plop Generator", email: "generator@localhost" },
 });
 
 const result = gitCommitConfigSchema.safeParse({
@@ -266,7 +281,7 @@ const pushResult = gitPushConfigSchema.safeParse({
 ## Requirements
 
 - `git` 2.28 or newer in `PATH`, the first version that accepts `git init -b`
-- Git user identity configured (`user.name`, `user.email`) whenever a commit is created, including `init` with `initialMessage`
+- Git user identity configured (`user.name`, `user.email`) whenever a commit is created, including `init` with `initialMessage`, unless the action that creates the repository seeds it with `author`; no action reads or writes global or system configuration
 - The active branch has an upstream configured (`git push -u <remote> <branch>` once, or `git branch --set-upstream-to`) when you expect push to succeed
 
 ## Review expectations
