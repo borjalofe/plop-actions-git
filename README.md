@@ -355,6 +355,8 @@ Security-release automation (Dependabot → patch bump → changelog → publish
 
 ## Development
 
+Development needs Node 22.18 or newer, the floor `tsup` 9 and `vitest` 5 impose. The published package still supports Node 20, which is what `engines.node` and the build target declare, so that floor lives here instead of in `package.json` ([ADR 0017](docs/adr/0017-upgrade-the-development-toolchain.md)).
+
 ```bash
 pnpm install
 pnpm check

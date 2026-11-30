@@ -32,6 +32,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`remote = .`), or a missing remote; the local commit is always preserved.
   This stops the action from pushing to a wrong or invented `origin` when the
   branch tracks a differently named remote or remote branch.
+- Development toolchain upgraded to the current majors: `@biomejs/biome` 2.6.9,
+  `tsup` 9.0.0, `vitest` 5.1.2 and `typescript` 6.0.3. `biome.json` carries the
+  2.x configuration (`assist` import ordering, `linter.rules.preset`, `files.includes`),
+  keeps markdown and YAML out of the formatter as before, and now honors
+  `.gitignore`. `typescript` stops at 6.x because `tsup` generates declarations
+  through a plugin that needs the compiler API TypeScript 7 no longer ships. The
+  built output does not change: `dist/index.js` and `dist/index.cjs` are
+  byte-identical to the previous build. See
+  [ADR 0017](docs/adr/0017-upgrade-the-development-toolchain.md).
 
 ## [0.1.1] - 2026-11-24
 
