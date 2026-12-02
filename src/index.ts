@@ -25,6 +25,12 @@ import {
   type GitRemoteConfig,
   gitRemoteConfigSchema,
 } from "./schemas/git-remote-config.js";
+import {
+  type GitWorktreeActionConfig,
+  type GitWorktreeConfig,
+  gitWorktreeConfigSchema,
+} from "./schemas/git-worktree-config.js";
+import { worktreeAction } from "./worktree-action.js";
 
 export type {
   GitCommitActionConfig,
@@ -36,6 +42,8 @@ export type {
   GitPushConfig,
   GitRemoteActionConfig,
   GitRemoteConfig,
+  GitWorktreeActionConfig,
+  GitWorktreeConfig,
 };
 export {
   commitAction,
@@ -44,9 +52,11 @@ export {
   gitInitConfigSchema,
   gitPushConfigSchema,
   gitRemoteConfigSchema,
+  gitWorktreeConfigSchema,
   initAction,
   pushAction,
   remoteAction,
+  worktreeAction,
 };
 
 export default function registerGitCommitPack(plop: NodePlopAPI): void {
@@ -55,6 +65,7 @@ export default function registerGitCommitPack(plop: NodePlopAPI): void {
   plop.setActionType("commit", commitAction as CustomActionFunction);
   plop.setActionType("push", pushAction as CustomActionFunction);
   plop.setActionType("remote", remoteAction as CustomActionFunction);
+  plop.setActionType("worktree", worktreeAction as CustomActionFunction);
   plop.setActionType("commit-and-push", gitCommitAction as CustomActionFunction);
   plop.setActionType("gitCommit", gitCommitAction as CustomActionFunction);
 }

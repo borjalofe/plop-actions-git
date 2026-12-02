@@ -1,8 +1,8 @@
 # plop-actions-git
 
-PlopJS action pack for git initialization, remotes, commits and pushes, with the steps available separately: `init` to create the repository, `remote` to configure where it publishes, `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
+PlopJS action pack for git initialization, remotes, parallel checkouts, commits and pushes, with the steps available separately: `init` to create the repository, `remote` to configure where it publishes, `worktree` to give each work unit its own checkout, `commit` to stage and create a commit, `push` to publish the active branch to its configured upstream, and `commit-and-push` to keep the combined flow.
 
-Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), which covers only repository creation. The `init` action here matches that scope, and the remote, commit and push actions extend it so one generator can create the repository, point it at a remote, commit into it and publish it.
+Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-init), which covers only repository creation. The `init` action here matches that scope, and the remote, worktree, commit and push actions extend it so one generator can create the repository, point it at a remote, hand out a checkout per unit, commit into it and publish it.
 
 ## Built with
 
@@ -28,9 +28,9 @@ Inspired by [plop-pack-git-init](https://github.com/crutchcorn/plop-pack-git-ini
 
 ## Scope
 
-**Includes:** Plop actions `init` (create the repository on an explicit initial branch, with an optional initial commit and an optional identity), `remote` (create or repoint a remote and write the upstream of the active branch), `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
+**Includes:** Plop actions `init` (create the repository on an explicit initial branch, with an optional initial commit and an optional identity), `remote` (create or repoint a remote and write the upstream of the active branch), `worktree` (give each work unit its own checkout next to the invoking one), `commit` (stage and commit, never push), `push` (publish the active branch to its configured upstream, never commit), `commit-and-push` (both steps) with the `gitCommit` compatibility alias, Zod schema exports, CI + security release automation.
 
-**Does not include:** fail-hard push; push-side upstream options (no action runs `push -u`, discovers a host, or invents a destination); creating the repository on a host; force push; credential handling.
+**Does not include:** fail-hard push; push-side upstream options (no action runs `push -u`, discovers a host, or invents a destination); creating the repository on a host; force push; credential handling; switching, moving or removing an existing checkout (no action runs `git worktree move` or `git worktree remove`).
 
 ## How to run it
 
@@ -73,12 +73,13 @@ module.exports = function (plop) {
 |--------|--------|------------------|--------|
 | `init` | `all`, only with `initialMessage` | only with `initialMessage` | never |
 | `remote` | never | never | never |
+| `worktree` | never | never | never |
 | `commit` | `files` or `all` | yes | never |
 | `push` | never | never | yes |
 | `commit-and-push` | `files` or `all` | yes | yes |
 | `gitCommit` | `files` or `all` | yes | yes |
 
-`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`. `init` never re-initializes a directory that is already a repository unless you set `skipIfExists: false`. `remote` writes configuration only: it records the remote and the branch upstream, never contacts the host, and leaves a remote that already points at the URL untouched.
+`push` only publishes commits that already exist; pending working-tree changes are ignored. `gitCommit` is kept for existing generators and behaves exactly like `commit-and-push`. `init` never re-initializes a directory that is already a repository unless you set `skipIfExists: false`. `remote` writes configuration only: it records the remote and the branch upstream, never contacts the host, and leaves a remote that already points at the URL untouched. `worktree` only adds a checkout: it never moves the invoking working tree, never removes a worktree, and passes neither `--force` nor `--detach`.
 
 ### Create the repository first
 
@@ -177,6 +178,58 @@ diagnostics.
 detached HEAD the action throws before writing anything, instead of adding a
 remote and then failing to name a branch.
 
+### Give each work unit its own checkout
+
+Two agents editing different endpoints of one project cannot share a single
+working tree. `worktree` adds another checkout of the same repository on its
+own branch and leaves the invoking one exactly where it is:
+
+```js
+plop.setGenerator("crud endpoint", {
+  prompts: [{ type: "input", name: "unit", message: "Endpoint name" }],
+  actions: (answers) => [
+    {
+      type: "worktree",
+      path: "./output",
+      directory: `../output-${answers.unit}`,
+      branch: `crud/${answers.unit}`,
+      startPoint: "main",
+    },
+    // the generator now writes into ../output-<unit>
+  ],
+});
+```
+
+Config values of a custom action type reach the action verbatim: node-plop does
+not render `{{name}}` placeholders inside them. Measured against the installed
+node-plop, a config `{ value: "{{name}}" }` arrived with the placeholder intact,
+while `actions: (answers) => [...]` received the resolved answer. Build the
+actions array from the answers, as above; a config with literal values works the
+same way when the values are already known.
+
+`create: true` (the default) runs `git worktree add -b <branch> <directory>
+<startPoint>`, so the branch and its checkout appear together, and
+`startPoint` defaults to `HEAD`. To attach a branch that already exists, use
+`create: false`: it runs `git worktree add <directory> <branch>` and ignores
+`startPoint`. A relative `directory` is resolved against `path`, and both the
+returned message and `git worktree list` report that resolved location.
+
+Two guards run before anything is written, and both read
+`git worktree list --porcelain`:
+
+- a `directory` inside the repository root is refused, because a worktree there
+  looks like untracked content to git and a following `commit` with `all: true`
+  would stage it;
+- a `branch` already checked out in another worktree is refused naming both
+  paths, instead of surfacing git's bare exit code.
+
+The run is idempotent: when `directory` already holds a worktree of this
+repository on `branch`, nothing is written and the action returns the
+existing-worktree message. `skipIfExists: false` turns that case into an error
+instead. The action only ever adds a checkout, so it passes neither `--force`
+nor `--detach`, never moves the invoking working tree and never removes a
+worktree.
+
 ## Options
 
 The `init` action accepts:
@@ -232,6 +285,22 @@ The `remote` action accepts:
 `remote` returns `Configured remote <name> -> <url>; upstream <name>/<branch>`,
 `Updated remote <name> -> <url>; upstream <name>/<branch>`, or
 `Remote <name> already points at <url>; upstream <name>/<branch>`.
+
+The `worktree` action accepts:
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `path` | `string` | `process.cwd()` | Repository path; a relative `directory` resolves against it |
+| `directory` | `string` | required | Where the new checkout lands |
+| `branch` | `string` | required | Branch the new checkout holds |
+| `create` | `boolean` | `true` | Create the branch together with the checkout |
+| `startPoint` | `string` | `HEAD` | Commit the new branch starts from, read only when `create` is `true` |
+| `skipIfExists` | `boolean` | `true` | Resolve instead of failing when the checkout already exists |
+| `verbose` | `boolean` | `false` | Stream git output to the terminal |
+
+`worktree` returns `Created worktree <directory> on branch <branch>`,
+`Added worktree <directory> on branch <branch>`, or `Worktree <directory>
+already exists on branch <branch>`.
 
 `push` returns `Pushed to <remote>/<remote-branch>` on success and `Push skipped: ...` or `Push failed: ...` when it resolves without publishing. The combined actions return `Committed and pushed to ...` on success, `Committed; push skipped/failed: ...` on soft warnings, and `Nothing to commit` when `skipEmpty` resolves an empty run.
 
@@ -305,6 +374,7 @@ import {
   gitInitConfigSchema,
   gitPushConfigSchema,
   gitRemoteConfigSchema,
+  gitWorktreeConfigSchema,
 } from "plop-actions-git";
 
 const initResult = gitInitConfigSchema.safeParse({
@@ -327,6 +397,12 @@ const pushResult = gitPushConfigSchema.safeParse({
 const remoteResult = gitRemoteConfigSchema.safeParse({
   path: "./output",
   url: "git@github.com:owner/project.git",
+});
+
+const worktreeResult = gitWorktreeConfigSchema.safeParse({
+  path: "./output",
+  directory: "../output-user-create",
+  branch: "crud/user/create",
 });
 ```
 
