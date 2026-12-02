@@ -26,6 +26,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detached HEAD. Returns `Configured remote <name> -> <url>; upstream
   <name>/<branch>`, `Updated remote <name> -> <url>; upstream <name>/<branch>`,
   or `Remote <name> already points at <url>; upstream <name>/<branch>`.
+- `worktree` action: gives each work unit its own checkout next to the
+  invoking one, so several agents or people can edit different parts of one
+  project at the same time. `create: true` runs `git worktree add -b <branch>
+  <directory> <startPoint>` (with `startPoint` defaulting to `HEAD`) and
+  `create: false` attaches an existing branch with `git worktree add
+  <directory> <branch>`. A second run on an existing checkout writes nothing
+  and resolves, or throws with `skipIfExists: false`. A `directory` inside the
+  repository root and a `branch` already checked out elsewhere are refused
+  before any write, the second one naming both paths. The action passes neither
+  `--force` nor `--detach`, never moves the invoking working tree and never
+  removes a worktree. Returns `Created worktree <directory> on branch
+  <branch>`, `Added worktree <directory> on branch <branch>`, or `Worktree
+  <directory> already exists on branch <branch>`.
 
 ### Changed
 
