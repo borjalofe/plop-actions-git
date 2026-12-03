@@ -188,6 +188,17 @@ describe("init action", () => {
     );
   });
 
+  it("throws naming a path that does not exist instead of failing inside git", async () => {
+    const parent = await createTempDir("plop-git-init-");
+    const missing = path.join(parent, "absent");
+
+    const run = await action("init");
+
+    await expect(run({}, { path: missing })).rejects.toThrow(
+      `Repository path does not exist: ${missing}`,
+    );
+  });
+
   it("composes with the commit action when no initial message is requested", async () => {
     const repoPath = await createTempDir("plop-git-init-");
     await writeFile(path.join(repoPath, "seed.txt"), "seed\n");

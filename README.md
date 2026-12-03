@@ -67,6 +67,13 @@ module.exports = function (plop) {
 };
 ```
 
+The package registers through one function, and both module systems hand it over
+directly: `plop.load("plop-actions-git")` inside a plopfile, `const register =
+require("plop-actions-git")` in CommonJS, or `import register from
+"plop-actions-git"` in ESM, each called as `register(plop)`. The action factories
+and the configuration schemas hang off the same function, so
+`require("plop-actions-git").initAction` resolves as well.
+
 node-plop renders `{{name}}` placeholders for its own actions only. A config value
 of a custom action type, such as `message` or `files` here, reaches the action
 verbatim: measured against the installed node-plop, a config `{ value: "{{name}}" }`

@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import type { GitInitAuthor } from "../schemas/git-init-config.js";
 import { isGitRepository, stageChangesAndCommit } from "./git-stage.js";
 import { runGit } from "./run-git.js";
@@ -31,6 +32,15 @@ export async function initializeRepository(
   options: InitRepositoryOptions,
 ): Promise<InitRepositoryOutcome> {
   const { repoPath, initialBranch, initialMessage, author, skipIfExists, verbose } = options;
+
+  // `git init` is spawned with the target as its working directory, so a path
+  // that does not exist surfaces as `spawn git ENOENT`, which names neither the
+  // path nor the problem. Name the path before git is ever started.
+  try {
+    await access(repoPath);
+  } catch {
+    throw new Error(`Repository path does not exist: ${repoPath}`);
+  }
 
   if (await isGitRepository(repoPath)) {
     if (skipIfExists) {
