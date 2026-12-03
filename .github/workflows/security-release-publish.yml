@@ -66,7 +66,8 @@ jobs:
             --title "Security release $VERSION" \
             --notes-file release-notes.md
 
+      - name: Install npm with trusted publishing support
+        run: npm install --global npm@^11.5.1
+
       - name: Publish to npm
         run: pnpm publish --access public --no-git-checks --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
