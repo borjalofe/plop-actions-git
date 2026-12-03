@@ -564,13 +564,29 @@ Manual feature releases still use the `Release` workflow (GitHub Release UI).
    in `CHANGELOG.md`.
 2. Commit, push to `main`, create GitHub Release with matching `vX.Y.Z` tag. The
    workflow refuses a tag whose commit is not on `main`.
-3. `Release` workflow runs `pnpm check` and publishes with [npm provenance](https://docs.npmjs.com/generating-provenance-statements).
+3. `Release` workflow runs `pnpm check` and publishes with [npm provenance](https://docs.npmjs.com/generating-provenance-statements)
+   through npm [trusted publishing](https://docs.npmjs.com/trusted-publishers): the
+   job trades its GitHub OIDC token for a short-lived publish credential, so the
+   repository stores no npm token ([ADR 0021](docs/adr/0021-publish-with-trusted-publishing.md)).
    A local `pnpm publish` runs the same checks through `prepublishOnly` instead of
    trusting the last local run.
+4. Configure the trusted publisher once on the npm package page, under Settings
+   and then **Trusted publishers**, adding a GitHub Actions publisher with exactly
+   these fields:
+   - Repository: `borjalofe/plop-actions-git`
+   - Workflow filename: `release.yml`
+   - Environment: leave it empty. The workflow declares no environment, and a
+     binding that named one would refuse this job.
 
-| Secret | Purpose |
-|--------|---------|
-| `NPM_TOKEN` | npm automation token with publish access |
+   Add a second publisher with the same repository and environment, and workflow
+   filename `security-release-publish.yml`, because the security release pipeline
+   publishes from its own workflow. A package may hold up to ten trusted
+   publishers and an upload is authorized when any of them matches, so the two
+   entries form one allowlist; neither replaces the other.
+
+   A publish can only start from one of those two workflows in this repository,
+   which is the cost of holding no token. After the first trusted-publishing
+   release succeeds along each path, delete the `NPM_TOKEN` repository secret.
 
 Enable **Dependabot alerts** and **Code scanning** under repository Settings → Code security.
 
