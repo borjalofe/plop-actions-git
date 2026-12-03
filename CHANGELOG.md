@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
+### Fixed
+
+- `plop.load("plop-actions-git")` registers the action types again. The
+  CommonJS bundle exported the module namespace, and node-plop calls whatever
+  module resolution returns, so the pack was handed to a call site that needs a
+  function. `require("plop-actions-git")` is now the registration function with
+  the action factories and schemas attached. The ESM output is unchanged.
+- `init` names the path when the target directory does not exist, instead of
+  surfacing `spawn git ENOENT` from the git process it could not start.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
