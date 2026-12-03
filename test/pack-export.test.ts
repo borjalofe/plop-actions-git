@@ -47,6 +47,13 @@ describe("published entry points", () => {
     }
   });
 
+  it("keeps default and module.exports the same function", () => {
+    const require = createRequire(import.meta.url);
+    const pack = require(cjsPath) as { default?: unknown };
+
+    expect(pack.default).toBe(pack);
+  });
+
   it("exposes a callable default export in ESM", async () => {
     expect(existsSync(esmPath)).toBe(true);
     const pack = (await import(pathToFileURL(esmPath).href)) as { default?: unknown };

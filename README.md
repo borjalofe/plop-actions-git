@@ -45,8 +45,8 @@ npm i plop-actions-git
 ### Usage
 
 ```js
-module.exports = function (plop) {
-  plop.load("plop-actions-git");
+module.exports = async function (plop) {
+  await plop.load("plop-actions-git");
 
   plop.setGenerator("example", {
     prompts: [{ type: "input", name: "name", message: "Note name" }],
@@ -70,9 +70,17 @@ module.exports = function (plop) {
 The package registers through one function, and both module systems hand it over
 directly: `plop.load("plop-actions-git")` inside a plopfile, `const register =
 require("plop-actions-git")` in CommonJS, or `import register from
-"plop-actions-git"` in ESM, each called as `register(plop)`. The action factories
-and the configuration schemas hang off the same function, so
+"plop-actions-git"` in ESM, the last two called as `register(plop)`. The action
+factories and the configuration schemas hang off the same function, so
 `require("plop-actions-git").initAction` resolves as well.
+
+The `await` in the example is not decoration. node-plop awaits the plopfile
+function but not a promise started inside it, and `plop.load` is asynchronous:
+without the `await`, the action types are still being registered when the first
+action of a run is resolved, and a scripted run reports `Invalid action` for
+`init`. Measured against the installed node-plop, registration lands about 110 ms
+after the plopfile returns, which an interactive prompt usually hides and a
+script does not.
 
 node-plop renders `{{name}}` placeholders for its own actions only. A config value
 of a custom action type, such as `message` or `files` here, reaches the action

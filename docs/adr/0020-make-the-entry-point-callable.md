@@ -93,4 +93,9 @@ now names the path before starting git.
   `function`, its `name` is `registerGitCommitPack`, `initAction` is a function,
   and `module.exports.default === module.exports`.
 - A generator run through `plop.load` against the built bundle produced
-  `Initialized repository on trunk`, `Committed: feat: a` and no failures.
+  `Initialized repository on trunk`, `Committed: docs: add hello` and no
+  failures, with the plopfile awaiting the load
+  (`test/consumer-load.test.ts`).
+- Measured without the `await`: the action type list is `[]` right after
+  `nodePlop` returns, and the run fails with `Invalid action (#1)`; registration
+  lands about 110 ms later.

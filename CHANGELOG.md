@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the action factories and schemas attached. The ESM output is unchanged.
 - `init` names the path when the target directory does not exist, instead of
   surfacing `spawn git ENOENT` from the git process it could not start.
+- The documented plopfile awaits `plop.load`. It is asynchronous and node-plop
+  does not await a promise started inside a plopfile, so the snippet registered
+  nothing in time for the first action and a scripted run failed with
+  `Invalid action`.
 
 ## [0.2.0] - 2026-12-03
 
