@@ -485,9 +485,14 @@ pnpm check          # lint + test + build
 
 The pre-commit hook is `.githooks/pre-commit`, a two-line script that runs
 `biome check --staged` on the staged files. Activation is explicit:
-`pnpm hooks:install` sets `core.hooksPath`. No install step writes git
-configuration, because installing this package from git must not change the
-hooks path of the repository that depends on it.
+`pnpm hooks:install` sets `core.hooksPath`, and no install step writes git
+configuration here.
+
+The package is consumed from the registry: `pnpm add plop-actions-git` or
+`npm i plop-actions-git`. The published artifact is the build in `dist/`, and
+`prepare` runs `pnpm build` for a working copy of this repository, so it needs
+the development toolchain a consumer does not have. A git URL install is not
+supported.
 
 Also: Vitest, Biome, GitHub Actions (CI, CodeQL, audit, Dependabot, release with npm provenance).
 
