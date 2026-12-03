@@ -1,6 +1,6 @@
 {
   "name": "plop-actions-git",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "PlopJS action pack to initialize a repository, configure its remote, give each work unit its own checkout, then stage, commit, and push changes with git",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -19,7 +19,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsup",
@@ -27,8 +28,9 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "check": "pnpm lint && pnpm test && pnpm build",
+    "prepublishOnly": "pnpm check",
     "hooks:install": "git config core.hooksPath .githooks",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "pnpm build"
   },
   "engines": {
     "node": ">=20"

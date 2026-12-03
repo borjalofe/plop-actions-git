@@ -478,14 +478,16 @@ optimises interactive generators, not gatekeeping pipelines.
 ## Evidence of quality
 
 ```bash
-pnpm install   # also activates the versioned git hook
-pnpm check     # lint + test + build
+pnpm install        # builds the package
+pnpm hooks:install  # activates the versioned git hook
+pnpm check          # lint + test + build
 ```
 
 The pre-commit hook is `.githooks/pre-commit`, a two-line script that runs
-`biome check --staged` on the staged files. `pnpm install` activates it by
-setting `core.hooksPath`; run `pnpm hooks:install` to activate it again in a
-clone where the install step was skipped.
+`biome check --staged` on the staged files. Activation is explicit:
+`pnpm hooks:install` sets `core.hooksPath`. No install step writes git
+configuration, because installing this package from git must not change the
+hooks path of the repository that depends on it.
 
 Also: Vitest, Biome, GitHub Actions (CI, CodeQL, audit, Dependabot, release with npm provenance).
 
@@ -519,7 +521,7 @@ pnpm build
 | `Security audit` | push/PR + weekly | `pnpm audit` fails on high/critical |
 | `Dependency review` | pull requests | blocks PRs that add vulnerable deps |
 | `CodeQL` | push/PR + weekly | static analysis for TypeScript/JavaScript |
-| `Release` | GitHub Release published | verify tag, `pnpm check`, publish to npm |
+| `Release` | GitHub Release published | verify tag and that it is on `main`, `pnpm check`, publish to npm |
 
 Dependabot opens weekly PRs to update dependencies and the action versions the
 workflows pin, after a cooldown of 7 days for minor and patch updates and 30 days
@@ -538,9 +540,13 @@ Manual feature releases still use the `Release` workflow (GitHub Release UI).
 
 ### Releasing to npm (manual)
 
-1. Bump `version` in `package.json`.
-2. Commit, push to `main`, create GitHub Release with matching `vX.Y.Z` tag.
+1. Bump `version` in `package.json` and open the matching `## [X.Y.Z]` section
+   in `CHANGELOG.md`.
+2. Commit, push to `main`, create GitHub Release with matching `vX.Y.Z` tag. The
+   workflow refuses a tag whose commit is not on `main`.
 3. `Release` workflow runs `pnpm check` and publishes with [npm provenance](https://docs.npmjs.com/generating-provenance-statements).
+   A local `pnpm publish` runs the same checks through `prepublishOnly` instead of
+   trusting the last local run.
 
 | Secret | Purpose |
 |--------|---------|
