@@ -1,6 +1,6 @@
 {
   "name": "plop-actions-git",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "PlopJS action pack to initialize a repository, configure its remote, give each work unit its own checkout, then stage, commit, and push changes with git",
   "type": "module",
   "main": "./dist/index.cjs",
