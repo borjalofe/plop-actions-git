@@ -49,8 +49,8 @@ module.exports = function (plop) {
   plop.load("plop-actions-git");
 
   plop.setGenerator("example", {
-    prompts: [],
-    actions: [
+    prompts: [{ type: "input", name: "name", message: "Note name" }],
+    actions: (answers) => [
       {
         type: "add",
         path: "notes/{{name}}.md",
@@ -59,13 +59,22 @@ module.exports = function (plop) {
       {
         type: "commit-and-push",
         path: process.cwd(),
-        message: "docs: add {{name}} note",
-        files: "notes/{{name}}.md",
+        message: `docs: add ${answers.name} note`,
+        files: `notes/${answers.name}.md`,
       },
     ],
   });
 };
 ```
+
+node-plop renders `{{name}}` placeholders for its own actions only. A config value
+of a custom action type, such as `message` or `files` here, reaches the action
+verbatim: measured against the installed node-plop, a config `{ value: "{{name}}" }`
+arrived with the placeholder intact, while `actions: (answers) => [...]` received
+the resolved answer. A placeholder in these values therefore arrives literally and
+the staging step fails on a path that does not exist. Build the values from the
+answers, as above; a config with literal values works the same way when the values
+are already known.
 
 ### Registered actions
 
@@ -200,12 +209,10 @@ plop.setGenerator("crud endpoint", {
 });
 ```
 
-Config values of a custom action type reach the action verbatim: node-plop does
-not render `{{name}}` placeholders inside them. Measured against the installed
-node-plop, a config `{ value: "{{name}}" }` arrived with the placeholder intact,
-while `actions: (answers) => [...]` received the resolved answer. Build the
-actions array from the answers, as above; a config with literal values works the
-same way when the values are already known.
+Config values of a custom action type reach the action verbatim, as
+[Usage](#usage) explains: node-plop does not render placeholders inside them.
+Build the actions array from the answers, as above; a config with literal values
+works the same way when the values are already known.
 
 `create: true` (the default) runs `git worktree add -b <branch> <directory>
 <startPoint>`, so the branch and its checkout appear together, and
