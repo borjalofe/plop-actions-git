@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pushActiveBranchToUpstream`, `pushCurrentBranch`, `PushResult` and
   `UpstreamPushOutcome` are exported, so a consumer branches on the structured
   outcome instead of matching the message prefix.
+- `commitStagedChanges` and `stageChangesAndCommit` return a `CommitResult`
+  naming whether a commit was created, its subject and the paths it contains,
+  instead of `void` and `true`. The action return values are unchanged.
 
 ### Fixed
 

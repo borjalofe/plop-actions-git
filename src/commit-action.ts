@@ -20,13 +20,13 @@ export async function commitAction(
     allowUnrelatedStaged,
   } = parseCommitConfig(config, "commit");
 
-  const committed = await stageChangesAndCommit(
+  const result = await stageChangesAndCommit(
     repoPath,
     { message, files, all, skipEmpty, allowUnrelatedStaged },
     verbose,
   );
 
-  if (!committed) {
+  if (!result.committed) {
     return "Nothing to commit";
   }
 

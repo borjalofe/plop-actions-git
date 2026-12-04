@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
-import { commitStagedChanges } from "./git-commit.js";
+import { type CommitResult, commitStagedChanges } from "./git-commit.js";
 import type { RunGitFailure } from "./run-git.js";
 import { runGit } from "./run-git.js";
 
@@ -115,14 +115,14 @@ export type StageCommitConfig = {
  * When `skipEmpty` is false those cases throw. Never stages and commits invalid
  * input: the repository check runs before any git write.
  *
- * Returns `true` when a commit was created, `false` when the run was resolved
- * as empty under `skipEmpty`.
+ * Returns the commit's structured result when a commit was created, and
+ * `{ committed: false }` when the run was resolved as empty under `skipEmpty`.
  */
 export async function stageChangesAndCommit(
   repoPath: string,
   config: StageCommitConfig,
   verbose = false,
-): Promise<boolean> {
+): Promise<CommitResult> {
   if (!(await isGitRepository(repoPath))) {
     throw new Error(`Not a git repository: ${repoPath}`);
   }
@@ -130,7 +130,7 @@ export async function stageChangesAndCommit(
   const hasWorkingTreeChanges = await hasChangesToStage(repoPath, verbose);
 
   if (!hasWorkingTreeChanges && config.skipEmpty) {
-    return false;
+    return { committed: false };
   }
 
   if (!hasWorkingTreeChanges && !config.skipEmpty) {
@@ -143,7 +143,7 @@ export async function stageChangesAndCommit(
   const staged = await stagedPaths(repoPath, verbose, scoped);
 
   if (staged.length === 0 && config.skipEmpty) {
-    return false;
+    return { committed: false };
   }
 
   if (staged.length === 0 && !config.skipEmpty) {
@@ -182,7 +182,5 @@ export async function stageChangesAndCommit(
     commitFiles = undefined;
   }
 
-  await commitStagedChanges(repoPath, config.message, verbose, commitFiles);
-
-  return true;
+  return commitStagedChanges(repoPath, config.message, verbose, commitFiles);
 }
