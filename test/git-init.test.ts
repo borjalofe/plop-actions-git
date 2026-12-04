@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { NodePlopAPI } from "node-plop";
@@ -198,6 +198,53 @@ describe("init action", () => {
       `Repository path does not exist: ${missing}`,
     );
   });
+
+  it("names the failure code when the path exists but cannot be resolved", async () => {
+    const parent = await createTempDir("plop-git-init-");
+    const first = path.join(parent, "loop-a");
+    const second = path.join(parent, "loop-b");
+    await symlink(second, first);
+    await symlink(first, second);
+    const target = path.join(first, "child");
+
+    const run = await action("init");
+    const failure = await run({}, { path: target }).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    const message = (failure as Error).message;
+    expect(message).toContain(target);
+    expect(message).toContain("ELOOP");
+    expect(message).not.toContain("does not exist");
+  });
+
+  // A process with CAP_DAC_OVERRIDE, which root has, reads through the
+  // permission bits, so the case cannot be reproduced there and is skipped
+  // rather than asserted into a flaky pass.
+  const cannotLoseSearchPermission = process.getuid?.() === 0;
+
+  it.skipIf(cannotLoseSearchPermission)(
+    "names a permission failure on a parent directory instead of absence",
+    async () => {
+      const parent = await createTempDir("plop-git-init-");
+      const locked = path.join(parent, "locked");
+      await mkdir(locked);
+      await chmod(locked, 0o000);
+      const target = path.join(locked, "child");
+
+      try {
+        const run = await action("init");
+        const failure = await run({}, { path: target }).catch((error: Error) => error);
+
+        expect(failure).toBeInstanceOf(Error);
+        const message = (failure as Error).message;
+        expect(message).toContain(target);
+        expect(message).toContain("EACCES");
+        expect(message).not.toContain("does not exist");
+      } finally {
+        await chmod(locked, 0o755);
+      }
+    },
+  );
 
   it("composes with the commit action when no initial message is requested", async () => {
     const repoPath = await createTempDir("plop-git-init-");
