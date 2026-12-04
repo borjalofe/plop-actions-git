@@ -14,11 +14,12 @@ export async function gitCommitAction(
     skipEmpty,
     files,
     all,
+    allowUnrelatedStaged,
   } = parseCommitConfig(config, "gitCommit");
 
   const committed = await stageChangesAndCommit(
     repoPath,
-    { message, files, all, skipEmpty },
+    { message, files, all, skipEmpty, allowUnrelatedStaged },
     verbose,
   );
 

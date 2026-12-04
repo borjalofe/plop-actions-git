@@ -17,11 +17,12 @@ export async function commitAction(
     skipEmpty,
     files,
     all,
+    allowUnrelatedStaged,
   } = parseCommitConfig(config, "commit");
 
   const committed = await stageChangesAndCommit(
     repoPath,
-    { message, files, all, skipEmpty },
+    { message, files, all, skipEmpty, allowUnrelatedStaged },
     verbose,
   );
 

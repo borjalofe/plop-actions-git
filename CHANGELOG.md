@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A `files`-scoped commit is confined to those paths. The commit now carries a
+  pathspec, so a path already staged in the index no longer enters it and stays
+  staged for its own unit.
+- A `files`-scoped commit refuses to run while the index holds staged paths
+  outside `files`, naming them instead of silently leaving them out. Set
+  `allowUnrelatedStaged: true` to commit only the listed paths.
+
 ## [0.2.1] - 2026-12-03
 
 ### Fixed

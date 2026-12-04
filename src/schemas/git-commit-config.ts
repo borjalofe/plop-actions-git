@@ -6,6 +6,11 @@ export const gitCommitConfigSchema = z
     message: z.string().trim().min(1),
     files: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
     all: z.boolean().optional(),
+    // Confinement is silent on its own, so a `files` commit refuses an index
+    // that holds paths outside `files`. This flag accepts them and commits the
+    // listed paths only. It has no meaning with `all: true`, which asks for the
+    // whole index.
+    allowUnrelatedStaged: z.boolean().default(false),
     verbose: z.boolean().default(false),
     skipEmpty: z.boolean().default(true),
   })
@@ -20,6 +25,7 @@ export type GitCommitActionConfig = {
   message?: string;
   files?: string | string[];
   all?: boolean;
+  allowUnrelatedStaged?: boolean;
   verbose?: boolean;
   skipEmpty?: boolean;
 };

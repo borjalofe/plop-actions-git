@@ -48,16 +48,22 @@ async function stageFiles(
   }
 }
 
-async function hasStagedDiff(repoPath: string, verbose: boolean): Promise<boolean> {
-  try {
-    await runGit(["diff", "--cached", "--quiet"], { cwd: repoPath, verbose, capture: true });
-    return false;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("exited with code 1")) {
-      return true;
-    }
-    throw error;
+/**
+ * Paths in the index, optionally restricted to `files`. Git reports them
+ * repository-relative in both cases, so two calls give an exact set difference
+ * without this module reimplementing git's pathspec matching.
+ */
+async function stagedPaths(
+  repoPath: string,
+  verbose: boolean,
+  files?: string[],
+): Promise<string[]> {
+  const args = ["diff", "--cached", "--name-only", "-z"];
+  if (files !== undefined) {
+    args.push("--", ...files);
   }
+  const { stdout } = await runGit(args, { cwd: repoPath, verbose, capture: true });
+  return stdout.split("\0").filter((entry) => entry.length > 0);
 }
 
 export type StageCommitConfig = {
@@ -65,6 +71,7 @@ export type StageCommitConfig = {
   files?: string | string[];
   all?: boolean;
   skipEmpty: boolean;
+  allowUnrelatedStaged: boolean;
 };
 
 /**
@@ -72,10 +79,17 @@ export type StageCommitConfig = {
  * combined `commit-and-push` actions. Git executes hooks normally; rejected
  * commits retain diagnostics and actionable recovery through commitStagedChanges.
  *
- * When `skipEmpty` is true and there is nothing to commit (working tree or
- * after staging), resolves with `false` instead of failing. When `skipEmpty` is
- * false those cases throw. Never stages and commits invalid input: the
- * repository check runs before any git write.
+ * A `files`-scoped commit is confined to those paths: the commit takes a
+ * pathspec, so index entries outside `files` never enter it. Because the
+ * confinement is silent by itself, the same run refuses when the index holds
+ * staged paths outside `files`, naming them, unless `allowUnrelatedStaged`
+ * accepts them. `all: true` asks for the whole index, so it is not confined and
+ * is not prechecked.
+ *
+ * When `skipEmpty` is true and there is nothing to commit (working tree, or
+ * nothing staged within `files`), resolves with `false` instead of failing.
+ * When `skipEmpty` is false those cases throw. Never stages and commits invalid
+ * input: the repository check runs before any git write.
  *
  * Returns `true` when a commit was created, `false` when the run was resolved
  * as empty under `skipEmpty`.
@@ -101,17 +115,33 @@ export async function stageChangesAndCommit(
 
   await stageFiles(repoPath, { files: config.files, all: config.all }, verbose);
 
-  const staged = await hasStagedDiff(repoPath, verbose);
+  const scoped = config.files === undefined ? undefined : normalizeFiles(config.files);
+  const staged = await stagedPaths(repoPath, verbose, scoped);
 
-  if (!staged && config.skipEmpty) {
+  if (staged.length === 0 && config.skipEmpty) {
     return false;
   }
 
-  if (!staged && !config.skipEmpty) {
+  if (staged.length === 0 && !config.skipEmpty) {
     throw new Error("Nothing to commit after staging");
   }
 
-  await commitStagedChanges(repoPath, config.message, verbose);
+  if (scoped !== undefined && !config.allowUnrelatedStaged) {
+    const stagedOutside = (await stagedPaths(repoPath, verbose)).filter(
+      (entry) => !staged.includes(entry),
+    );
+
+    if (stagedOutside.length > 0) {
+      throw new Error(
+        [
+          `Refusing to commit: the index holds staged paths outside files: ${stagedOutside.join(", ")}.`,
+          "Commit or unstage them, or set allowUnrelatedStaged: true to commit only the listed paths.",
+        ].join("\n\n"),
+      );
+    }
+  }
+
+  await commitStagedChanges(repoPath, config.message, verbose, scoped);
 
   return true;
 }

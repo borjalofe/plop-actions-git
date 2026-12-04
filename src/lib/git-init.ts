@@ -64,7 +64,7 @@ export async function initializeRepository(
   // failure, never a silent "Nothing to commit" left for the caller to parse.
   await stageChangesAndCommit(
     repoPath,
-    { message: initialMessage, all: true, skipEmpty: false },
+    { message: initialMessage, all: true, skipEmpty: false, allowUnrelatedStaged: false },
     verbose,
   );
 
