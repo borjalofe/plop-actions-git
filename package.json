@@ -23,11 +23,12 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/write-cjs-types.mjs",
     "test": "vitest run",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "check": "pnpm lint && pnpm test && pnpm build",
+    "types:check": "tsc --noEmit -p test/types/tsconfig.json",
+    "check": "pnpm lint && pnpm test && pnpm build && pnpm types:check",
     "prepublishOnly": "pnpm check",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "pnpm build"
