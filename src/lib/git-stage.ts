@@ -1,6 +1,7 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { commitStagedChanges } from "./git-commit.js";
+import type { RunGitFailure } from "./run-git.js";
 import { runGit } from "./run-git.js";
 
 /**
@@ -66,6 +67,29 @@ async function stagedPaths(
   return stdout.split("\0").filter((entry) => entry.length > 0);
 }
 
+/**
+ * Git refuses `commit -- <paths>` while a merge is in progress ("cannot do a
+ * partial commit during a merge"), so the scoped path needs to know. A scope
+ * that reached this point with nothing staged outside `files` can commit the
+ * index instead, which produces the same commit. Any other exit code is a real
+ * failure and must not be read as "no merge".
+ */
+async function mergeInProgress(repoPath: string, verbose: boolean): Promise<boolean> {
+  try {
+    await runGit(["rev-parse", "-q", "--verify", "MERGE_HEAD"], {
+      cwd: repoPath,
+      verbose,
+      capture: true,
+    });
+    return true;
+  } catch (error) {
+    if ((error as RunGitFailure).exitCode === 1) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export type StageCommitConfig = {
   message: string;
   files?: string | string[];
@@ -126,12 +150,14 @@ export async function stageChangesAndCommit(
     throw new Error("Nothing to commit after staging");
   }
 
-  if (scoped !== undefined && !config.allowUnrelatedStaged) {
-    const stagedOutside = (await stagedPaths(repoPath, verbose)).filter(
+  let stagedOutside: string[] = [];
+
+  if (scoped !== undefined) {
+    stagedOutside = (await stagedPaths(repoPath, verbose)).filter(
       (entry) => !staged.includes(entry),
     );
 
-    if (stagedOutside.length > 0) {
+    if (stagedOutside.length > 0 && !config.allowUnrelatedStaged) {
       throw new Error(
         [
           `Refusing to commit: the index holds staged paths outside files: ${stagedOutside.join(", ")}.`,
@@ -141,7 +167,22 @@ export async function stageChangesAndCommit(
     }
   }
 
-  await commitStagedChanges(repoPath, config.message, verbose, scoped);
+  let commitFiles = scoped;
+
+  if (scoped !== undefined && (await mergeInProgress(repoPath, verbose))) {
+    if (stagedOutside.length > 0) {
+      throw new Error(
+        [
+          `Refusing to commit: a merge is in progress and the index holds staged paths outside files: ${stagedOutside.join(", ")}.`,
+          "Git cannot take a pathspec for the merge commit. Finish the merge with all: true, or commit or unstage those paths first.",
+        ].join("\n\n"),
+      );
+    }
+
+    commitFiles = undefined;
+  }
+
+  await commitStagedChanges(repoPath, config.message, verbose, commitFiles);
 
   return true;
 }

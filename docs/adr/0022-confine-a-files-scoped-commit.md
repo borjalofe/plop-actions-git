@@ -1,7 +1,7 @@
 # 0022. Confine a files-scoped commit to its paths
 
 - Status: Accepted
-- Date: 2026-12-03
+- Date: 2026-12-04
 - Introduced by: the commit carrying this record, `docs(adr): record how a scoped commit is confined`
 
 ## Context
@@ -17,8 +17,9 @@ The `add` was scoped and the commit was not. The only index check was whether th
 index held anything at all, so any path already staged before the action ran
 entered the same commit. A caller committing one work unit could find another
 unit's staged change inside it, which breaks the invariant that a unit commit
-contains exactly what it names. It is the same defect class as the `0.1.0`
-behaviour, smaller but not absent. Issue #56 records the request.
+contains exactly what it names. The mechanism is the one the scaffold commit
+`e580cdc` shipped and nothing has narrowed it since: a scoped `add` followed by an
+unscoped `commit`. Issue #56 records the request.
 
 ## Decision
 
@@ -41,6 +42,14 @@ meaning.
 `all: true` is untouched. It asks for the whole index, so it is neither confined nor
 prechecked, and the README states that contrast.
 
+A merge in progress is the one state where a pathspec commit is impossible: git
+rejects `commit -- <paths>` with "cannot do a partial commit during a merge". The
+scoped run reaches that state only after proving nothing outside `files` is staged,
+so it commits the index instead, which produces the same commit content and keeps
+completing a merge that worked before this record. If the opt-out accepted foreign
+staged paths, the conflict is real and the run refuses with a message that names
+them and points at `all: true` or at unstaging.
+
 ## Discarded alternatives
 
 - **Assert a clean index and keep the plain commit.** It refuses more than the
@@ -49,8 +58,10 @@ prechecked, and the README states that contrast.
 - **Unstage the extras first.** It mutates state the action does not own, loses
   the caller's staging, and a failure between the two git calls leaves the index
   modified with nothing to recover it.
-- **Return a structured result instead of throwing.** It reports the problem and
-  confines nothing.
+- **Return a structured result instead of throwing.** It reports the problem
+  without confining anything, and it would only move the defect from the commit
+  to the caller, who now has to interpret an outcome the action could have
+  refused itself.
 - **Stash around the commit.** It moves the caller's work to a place the caller
   does not expect, with the same partial-failure problem.
 
@@ -72,12 +83,20 @@ prechecked, and the README states that contrast.
 - The refusal happens after staging, so a refused run leaves the listed paths and
   the extras staged and creates no commit. The tests pin that state instead of
   claiming a clean index.
+- When the listed paths have nothing to stage, the run resolves as empty before any
+  confinement question is asked, so a staged bystander is not named there. Nothing
+  is included and nothing is silently dropped, but a caller debugging it sees an
+  emptiness message rather than a list of the paths it should have committed.
+- A merge in progress commits the index rather than a pathspec, so the confinement
+  argument of this record does not apply to the merge commit itself; the precheck
+  is what keeps foreign staged paths out of that call.
 
 ## Evidence
 
-- `test/git-commit.test.ts` pins the confined commit, the refusal naming the
-  bystander, the opt-out, the whole-file content of a listed path, and the
-  `all: true` contrast.
+- `test/git-commit.test.ts` pins the confined commit, the refusal naming every
+  bystander, the opt-out, the whole-file content of a listed path, the emptiness
+  case where only foreign paths are staged, the `commit` entry point, the merge in
+  progress, and the `all: true` contrast.
 - `src/lib/git-stage.ts` holds the precheck and the emptiness check,
   `src/lib/git-commit.ts` the pathspec commit, and
   `src/schemas/git-commit-config.ts` the new option.

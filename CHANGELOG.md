@@ -12,9 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `files`-scoped commit is confined to those paths. The commit now carries a
   pathspec, so a path already staged in the index no longer enters it and stays
   staged for its own unit.
-- A `files`-scoped commit refuses to run while the index holds staged paths
-  outside `files`, naming them instead of silently leaving them out. Set
-  `allowUnrelatedStaged: true` to commit only the listed paths.
+- A `files`-scoped commit with content refuses to run while the index holds
+  staged paths outside `files`, naming them instead of silently leaving them out.
+  Set `allowUnrelatedStaged: true` to commit only the listed paths.
+- A `files`-scoped commit still completes a merge in progress. Git refuses a
+  partial commit during a merge, and the run reaches that point only when nothing
+  outside `files` is staged, so it commits the index instead.
 
 ## [0.2.1] - 2026-12-03
 

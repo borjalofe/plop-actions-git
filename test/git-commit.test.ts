@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { commitAction } from "../src/commit-action.js";
 import { gitCommitAction } from "../src/git-commit-action.js";
 import { runGit } from "../src/lib/run-git.js";
 import { gitCommitConfigSchema } from "../src/schemas/git-commit-config.js";
@@ -407,5 +408,137 @@ describe("gitCommitAction", () => {
     expect(message).toContain("Committed; push failed");
     const log = await runGit(["log", "-1", "--pretty=format:%s"], { cwd: repoPath });
     expect(log.stdout.trim()).toBe("commit without push");
+  });
+
+  it("refuses naming every staged path outside files", async () => {
+    const repoPath = await createTempDir("plop-git-commit-repo-");
+    await initGitRepo(repoPath);
+    await writeFile(path.join(repoPath, "tracked.txt"), "tracked\n");
+    await writeFile(path.join(repoPath, "b.txt"), "b\n");
+    await writeFile(path.join(repoPath, "d.txt"), "d\n");
+    await runGit(["add", "-A"], { cwd: repoPath });
+    await runGit(["commit", "-m", "initial"], { cwd: repoPath });
+
+    await writeFile(path.join(repoPath, "tracked.txt"), "updated\n");
+    await writeFile(path.join(repoPath, "b.txt"), "staged b\n");
+    await writeFile(path.join(repoPath, "d.txt"), "staged d\n");
+    await runGit(["add", "b.txt", "d.txt"], { cwd: repoPath });
+
+    await expect(
+      gitCommitAction(
+        {},
+        {
+          path: repoPath,
+          message: "only tracked",
+          files: "tracked.txt",
+        },
+      ),
+    ).rejects.toThrow(/b\.txt[\s\S]*d\.txt/);
+
+    const log = await runGit(["log", "--oneline"], { cwd: repoPath });
+    expect(log.stdout.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("resolves as nothing to commit when only paths outside files are staged", async () => {
+    const repoPath = await createTempDir("plop-git-commit-repo-");
+    await initGitRepo(repoPath);
+    await writeFile(path.join(repoPath, "tracked.txt"), "tracked\n");
+    await writeFile(path.join(repoPath, "bystander.txt"), "bystander\n");
+    await runGit(["add", "-A"], { cwd: repoPath });
+    await runGit(["commit", "-m", "initial"], { cwd: repoPath });
+
+    await writeFile(path.join(repoPath, "bystander.txt"), "staged bystander\n");
+    await runGit(["add", "bystander.txt"], { cwd: repoPath });
+
+    const message = await gitCommitAction(
+      {},
+      {
+        path: repoPath,
+        message: "noop",
+        files: "tracked.txt",
+      },
+    );
+
+    expect(message).toBe("Nothing to commit");
+    const staged = await runGit(["diff", "--cached", "--name-only"], { cwd: repoPath });
+    expect(staged.stdout.trim()).toBe("bystander.txt");
+  });
+
+  it("confines the commit through the commit action too", async () => {
+    const repoPath = await createTempDir("plop-git-commit-repo-");
+    await initGitRepo(repoPath);
+    await writeFile(path.join(repoPath, "tracked.txt"), "tracked\n");
+    await writeFile(path.join(repoPath, "bystander.txt"), "bystander\n");
+    await runGit(["add", "-A"], { cwd: repoPath });
+    await runGit(["commit", "-m", "initial"], { cwd: repoPath });
+
+    await writeFile(path.join(repoPath, "tracked.txt"), "updated\n");
+    await writeFile(path.join(repoPath, "bystander.txt"), "staged bystander\n");
+    await runGit(["add", "bystander.txt"], { cwd: repoPath });
+
+    await expect(
+      commitAction(
+        {},
+        {
+          path: repoPath,
+          message: "only tracked",
+          files: "tracked.txt",
+        },
+      ),
+    ).rejects.toThrow(/bystander\.txt/);
+
+    await commitAction(
+      {},
+      {
+        path: repoPath,
+        message: "only tracked",
+        files: "tracked.txt",
+        allowUnrelatedStaged: true,
+      },
+    );
+
+    const committed = await runGit(["show", "--name-only", "--pretty=format:"], { cwd: repoPath });
+    expect(committed.stdout.trim()).toBe("tracked.txt");
+    const staged = await runGit(["diff", "--cached", "--name-only"], { cwd: repoPath });
+    expect(staged.stdout.trim()).toBe("bystander.txt");
+  });
+
+  it("completes a merge in progress even though files is scoped", async () => {
+    const repoPath = await createTempDir("plop-git-commit-repo-");
+    await initGitRepo(repoPath);
+    await writeFile(path.join(repoPath, "file.txt"), "base\n");
+    await runGit(["add", "file.txt"], { cwd: repoPath });
+    await runGit(["commit", "-m", "base"], { cwd: repoPath });
+
+    await runGit(["checkout", "-q", "-b", "side"], { cwd: repoPath });
+    await writeFile(path.join(repoPath, "file.txt"), "side\n");
+    await runGit(["add", "file.txt"], { cwd: repoPath });
+    await runGit(["commit", "-m", "side"], { cwd: repoPath });
+
+    await runGit(["checkout", "-q", "main"], { cwd: repoPath });
+    await writeFile(path.join(repoPath, "file.txt"), "main\n");
+    await runGit(["add", "file.txt"], { cwd: repoPath });
+    await runGit(["commit", "-m", "main"], { cwd: repoPath });
+
+    await expect(runGit(["merge", "side"], { cwd: repoPath })).rejects.toThrow();
+    await writeFile(path.join(repoPath, "file.txt"), "main and side\n");
+    await runGit(["add", "file.txt"], { cwd: repoPath });
+
+    await gitCommitAction(
+      {},
+      {
+        path: repoPath,
+        message: "merge side",
+        files: "file.txt",
+      },
+    );
+
+    const log = await runGit(["log", "-1", "--pretty=format:%s"], { cwd: repoPath });
+    expect(log.stdout.trim()).toBe("merge side");
+    const parents = await runGit(["rev-list", "--parents", "-n", "1", "HEAD"], { cwd: repoPath });
+    expect(parents.stdout.trim().split(" ")).toHaveLength(3);
+    await expect(
+      runGit(["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: repoPath }),
+    ).rejects.toThrow();
   });
 });
