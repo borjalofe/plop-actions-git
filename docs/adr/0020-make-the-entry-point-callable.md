@@ -73,11 +73,15 @@ shape that nothing in the contract asks for.
 
 ## Consequences
 
-The published `d.cts` still describes an ES module with a default export, so a
-TypeScript consumer writing `require("plop-actions-git")(plop)` gets a type error
-where the runtime works. Typing that shape needs `export =`, which would drop the
-named types the same file declares. Every supported pattern is typed: `plop.load`
-takes a name, and the ESM default import is the same function.
+This record accepted a typing gap: the published `d.cts` described an ES module
+with a default export, so a TypeScript consumer writing
+`require("plop-actions-git")(plop)` got a type error where the runtime works, and
+typing that shape needed `export =`, which would drop the named types the same
+file declared. [0024](0024-type-the-callable-commonjs-entry-point.md) removed it by
+generating that declaration after the build, so the CommonJS call form compiles
+today. Every supported pattern stays typed: `plop.load` takes a name, the ESM
+default import is the same function, and the named properties hang off the
+callable CommonJS value.
 
 `init` also stopped leaking `spawn git ENOENT` for a path that does not exist
 (`src/lib/git-init.ts:36-43`). Git is spawned with the target as its working
