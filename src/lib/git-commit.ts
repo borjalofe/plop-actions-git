@@ -80,14 +80,23 @@ async function commitRejection(repoPath: string, failure: RunGitFailure): Promis
  * the returned error keeps the hook's stdout/stderr diagnostics and explains
  * the recovery steps (fix hook issues, inspect git status, re-stage files the
  * hook modified, rerun). It never recommends bypassing hooks.
+ *
+ * When `files` is provided the commit carries that pathspec, so the commit
+ * contains those paths and nothing else from the index.
  */
 export async function commitStagedChanges(
   repoPath: string,
   message: string,
   verbose: boolean,
+  files?: string[],
 ): Promise<void> {
+  const args = ["commit", "-m", message];
+  if (files !== undefined && files.length > 0) {
+    args.push("--", ...files);
+  }
+
   try {
-    await runGit(["commit", "-m", message], { cwd: repoPath, verbose, capture: true });
+    await runGit(args, { cwd: repoPath, verbose, capture: true });
   } catch (error) {
     const failure = error as RunGitFailure;
     if (error instanceof Error && typeof failure.stderr === "string") {

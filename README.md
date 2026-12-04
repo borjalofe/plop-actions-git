@@ -145,7 +145,7 @@ Without `initialMessage` the action only creates the repository and returns
 }
 ```
 
-`files` accepts a string or an array of strings. The same options apply to `commit-and-push` when you need the push step too. The commit action never pushes: it does not read `branch.<name>.remote` and does not touch remotes.
+`files` accepts a string or an array of strings. The commit contains exactly those paths: it carries a pathspec, so a path already staged in the index is not swept into it. The same options apply to `commit-and-push` when you need the push step too. The commit action never pushes: it does not read `branch.<name>.remote` and does not touch remotes.
 
 ### Commit everything pending
 
@@ -282,10 +282,25 @@ The `commit`, `commit-and-push` and `gitCommit` actions accept the same options:
 | `message` | `string` | required | Commit message |
 | `files` | `string \| string[]` | — | Stage only these paths |
 | `all` | `boolean` | — | Stage all changes with `git add -A` |
+| `allowUnrelatedStaged` | `boolean` | `false` | With `files`, commit the listed paths even when the index holds other staged paths |
 | `verbose` | `boolean` | `false` | Stream git output to the terminal |
 | `skipEmpty` | `boolean` | `true` | Resolve instead of failing when there is nothing to commit |
 
 Provide either `files` or `all: true`. They are mutually exclusive.
+
+A `files`-scoped commit is confined to those paths. The commit carries a pathspec,
+so anything else sitting in the index stays out of it and stays staged for its own
+unit. Confinement is silent by itself, so once the scoped commit has content the
+same run instead refuses when the index holds staged paths outside `files`, names
+them, and asks you to commit or unstage them; `allowUnrelatedStaged: true` accepts
+them and commits only the listed paths. When the listed paths have nothing to
+stage, there is nothing to confine and the run resolves as empty (`Nothing to
+commit`, or the `skipEmpty: false` failure) without touching the index. `all: true`
+holds the opposite contract on purpose: it stages everything and commits the whole
+index, so neither confinement nor that check applies. A merge in progress commits
+the index instead of carrying a pathspec, because git refuses a partial commit
+during a merge; the run only reaches that point with nothing staged outside
+`files`.
 
 The `push` action accepts only:
 

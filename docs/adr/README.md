@@ -38,6 +38,7 @@ Status values used here:
 | [0019](0019-worktree-action.md) | 2026-11-30 | Give each work unit its own checkout with a worktree action | Accepted |
 | [0020](0020-make-the-entry-point-callable.md) | 2026-12-03 | Make the package entry point a callable action pack | Accepted |
 | [0021](0021-publish-with-trusted-publishing.md) | 2026-12-03 | Publish from the workflow with trusted publishing | Accepted |
+| [0022](0022-confine-a-files-scoped-commit.md) | 2026-12-03 | Confine a files-scoped commit to its paths | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
@@ -65,6 +66,7 @@ that day they are ordered by the commit that introduced them:
 | `7104b1c` upgrade the development toolchain to the current majors | 0017 |
 | `3853580` add a remote action that makes a repository publishable | 0018 |
 | `c40d5db` add a worktree action that gives each unit its own checkout | 0019 |
+| `37ae23a` confine the commit and refuse unrelated staged paths | 0022 |
 
 ## Adding a record
 
