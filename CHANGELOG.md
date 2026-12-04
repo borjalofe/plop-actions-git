@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `failOnPushError` on the `push` and `commit-and-push` configs. A failed push
+  stays a warning by default; with the flag set the run fails with the same
+  detail instead of resolving as success. A skipped push stays a skip in both
+  modes.
+- `pushActiveBranchToUpstream`, `pushCurrentBranch`, `PushResult` and
+  `UpstreamPushOutcome` are exported, so a consumer branches on the structured
+  outcome instead of matching the message prefix.
+- `commitStagedChanges` and `stageChangesAndCommit` return a `CommitResult`
+  naming whether a commit was created, its subject and the paths it contains,
+  instead of `void` and `true`. The action return values are unchanged.
+
 ### Fixed
 
 - A `files`-scoped commit is confined to those paths. The commit now carries a

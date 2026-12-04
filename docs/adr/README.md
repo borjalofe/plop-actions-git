@@ -24,9 +24,9 @@ Status values used here:
 | [0005](0005-two-output-modes-in-the-git-helper.md) | 2026-06-11 | Keep two output modes in the Git helper | Accepted |
 | [0006](0006-empty-commit-is-a-result.md) | 2026-06-11 | Treat "nothing to commit" as a result, not a failure | Accepted |
 | [0007](0007-repository-check-by-dot-git.md) | 2026-06-11 | Detect a repository by the presence of `.git` | Accepted |
-| [0008](0008-action-output-is-a-public-contract.md) | 2026-06-11 | Freeze the action output as a public contract | Accepted |
+| [0008](0008-action-output-is-a-public-contract.md) | 2026-06-11 | Freeze the action output as a public contract | Superseded by 0023 |
 | [0009](0009-push-origin-after-commit.md) | 2026-06-11 | Push `origin` after committing | Superseded by 0011 |
-| [0010](0010-abort-before-the-effect-report-after.md) | 2026-06-11 | Abort before the local effect, report after it | Accepted |
+| [0010](0010-abort-before-the-effect-report-after.md) | 2026-06-11 | Abort before the local effect, report after it | Accepted, amended by 0023 |
 | [0011](0011-push-the-configured-upstream.md) | 2026-11-26 | Publish the configured upstream of the active branch, softly | Accepted |
 | [0012](0012-actions-as-thin-layers.md) | 2026-11-27 | Build the three actions as thin layers over one implementation | Accepted |
 | [0013](0013-distinguish-hook-rejection-from-git-failure.md) | 2026-11-27 | Distinguish a hook rejection from a Git failure | Accepted |
@@ -39,10 +39,13 @@ Status values used here:
 | [0020](0020-make-the-entry-point-callable.md) | 2026-12-03 | Make the package entry point a callable action pack | Accepted |
 | [0021](0021-publish-with-trusted-publishing.md) | 2026-12-03 | Publish from the workflow with trusted publishing | Accepted |
 | [0022](0022-confine-a-files-scoped-commit.md) | 2026-12-03 | Confine a files-scoped commit to its paths | Accepted |
+| [0023](0023-keep-the-output-and-expose-the-outcome.md) | 2026-12-04 | Keep the printed line and expose the structured outcome | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
-nothing after it aborts.
+nothing after it aborts. 0023 keeps that rule and makes the after half configurable,
+because a consumer that must not read a failed publication as a green run needs a
+strict mode.
 
 ## Where the ordering comes from
 
@@ -67,6 +70,8 @@ that day they are ordered by the commit that introduced them:
 | `3853580` add a remote action that makes a repository publishable | 0018 |
 | `c40d5db` add a worktree action that gives each unit its own checkout | 0019 |
 | `37ae23a` confine the commit and refuse unrelated staged paths | 0022 |
+| `4394dca` fail the run on a push error when asked | 0023 |
+| `7a0db1e` return a structured result from the commit call | 0023 |
 
 ## Adding a record
 

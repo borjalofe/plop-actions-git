@@ -58,6 +58,22 @@ async function setUpPackageRepo(
 }
 
 /**
+ * A repository whose configured upstream exists as a remote name but cannot
+ * receive a push, so the push is attempted and fails instead of being skipped.
+ * The path is deliberately not a repository: git rejects it locally, which keeps
+ * the failure deterministic and offline.
+ */
+async function setUpBrokenPushTarget(prefix: string): Promise<string> {
+  const repoPath = await createTempDir(prefix);
+  await initGitRepo(repoPath);
+  await writeFile(path.join(repoPath, "file.txt"), "content\n");
+  await commitAll(repoPath, "seed");
+  await runGit(["remote", "add", "backup", "/definitely/not/a/git/remote"], { cwd: repoPath });
+  await setUpstream(repoPath, "main", "backup", "refs/heads/main");
+  return repoPath;
+}
+
+/**
  * Calling convention of a registered action used by these tests. node-plop
  * declares its own CustomActionFunction with three required parameters, but the
  * registry hands back the action function itself, invoked with answers and
@@ -371,6 +387,38 @@ describe("registered plop actions", () => {
       expect(log.stdout.trim()).toBe("broken remote");
     });
 
+    it("fails the run with the warning's own detail when failOnPushError is true", async () => {
+      const repoPath = await setUpBrokenPushTarget("plop-git-actions-push-");
+
+      const run = await action("push");
+      const soft = await run({}, { path: repoPath });
+      expect(soft).toContain("Push failed");
+
+      const thrown = await Promise.resolve()
+        .then(() => run({}, { path: repoPath, failOnPushError: true }))
+        .then(
+          () => null,
+          (error: unknown) => error as Error,
+        );
+
+      expect(thrown).toBeInstanceOf(Error);
+      // The strict run reports the same detail as the warning, so the caller
+      // reads one message either way and nothing claims a publication.
+      expect(thrown?.message).toBe(soft);
+      expect(thrown?.message).not.toContain("Pushed to");
+    });
+
+    it("keeps a skipped push a skip when failOnPushError is true", async () => {
+      const { repoPath } = await setUpPackageRepo("plop-git-actions-push-");
+      await writeFile(path.join(repoPath, "file.txt"), "content\n");
+      await commitAll(repoPath, "local only");
+
+      const run = await action("push");
+      const message = await run({}, { path: repoPath, failOnPushError: true });
+
+      expect(message).toBe("Push skipped: no upstream configured for branch main");
+    });
+
     it("throws an actionable config error for invalid config", async () => {
       const repoPath = await createTempDir("plop-git-actions-push-");
       await initGitRepo(repoPath);
@@ -405,6 +453,31 @@ describe("registered plop actions", () => {
       expect(await localCommitCount(repoPath)).toBe("2");
       const status = await runGit(["status", "--porcelain"], { cwd: repoPath });
       expect(status.stdout.trim()).toBe("");
+    });
+
+    it("fails the run with the warning's own detail when failOnPushError is true", async () => {
+      const run = await action("commit-and-push");
+      const message = "strict push target";
+      const files = "file.txt";
+
+      const softRepo = await setUpBrokenPushTarget("plop-git-actions-combo-");
+      await writeFile(path.join(softRepo, "file.txt"), "changed\n");
+      const soft = await run({}, { path: softRepo, message, files });
+      expect(soft).toContain("Committed; push failed");
+
+      const strictRepo = await setUpBrokenPushTarget("plop-git-actions-combo-");
+      await writeFile(path.join(strictRepo, "file.txt"), "changed\n");
+      const thrown = await Promise.resolve()
+        .then(() => run({}, { path: strictRepo, message, files, failOnPushError: true }))
+        .then(
+          () => null,
+          (error: unknown) => error as Error,
+        );
+
+      expect(thrown).toBeInstanceOf(Error);
+      expect(thrown?.message).toBe(soft);
+      // The commit is real and stays local: only the publication is missing.
+      expect(await localCommitCount(strictRepo)).toBe("2");
     });
 
     it("returns exactly 'Nothing to commit' and does not push when the tree is clean (skipEmpty default)", async () => {

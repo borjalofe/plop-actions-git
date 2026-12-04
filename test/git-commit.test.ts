@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { commitAction } from "../src/commit-action.js";
 import { gitCommitAction } from "../src/git-commit-action.js";
+import { commitStagedChanges } from "../src/lib/git-commit.js";
+import { stageChangesAndCommit } from "../src/lib/git-stage.js";
 import { runGit } from "../src/lib/run-git.js";
 import { gitCommitConfigSchema } from "../src/schemas/git-commit-config.js";
 
@@ -540,5 +542,64 @@ describe("gitCommitAction", () => {
     await expect(
       runGit(["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: repoPath }),
     ).rejects.toThrow();
+  });
+
+  describe("structured commit result", () => {
+    it("names the commit it created and the paths it contains", async () => {
+      const repoPath = await createTempDir("plop-git-commit-result-");
+      await initGitRepo(repoPath);
+      await writeFile(path.join(repoPath, "a.txt"), "a\n");
+      await writeFile(path.join(repoPath, "b.txt"), "b\n");
+      await runGit(["add", "a.txt"], { cwd: repoPath });
+
+      const result = await commitStagedChanges(repoPath, "only a", false);
+
+      expect(result).toEqual({ committed: true, subject: "only a", paths: ["a.txt"] });
+    });
+
+    it("reports no commit when the run resolves as empty", async () => {
+      const repoPath = await createTempDir("plop-git-commit-result-");
+      await initGitRepo(repoPath);
+      await writeFile(path.join(repoPath, "a.txt"), "a\n");
+      await runGit(["add", "a.txt"], { cwd: repoPath });
+      await runGit(["commit", "-m", "base"], { cwd: repoPath });
+
+      const result = await stageChangesAndCommit(
+        repoPath,
+        { message: "noop", all: true, skipEmpty: true, allowUnrelatedStaged: false },
+        false,
+      );
+
+      expect(result).toEqual({ committed: false });
+    });
+
+    it("reports the paths a merge commit brought in", async () => {
+      const repoPath = await createTempDir("plop-git-commit-result-");
+      await initGitRepo(repoPath);
+      await writeFile(path.join(repoPath, "file.txt"), "base\n");
+      await runGit(["add", "file.txt"], { cwd: repoPath });
+      await runGit(["commit", "-m", "base"], { cwd: repoPath });
+      await runGit(["checkout", "-q", "-b", "side"], { cwd: repoPath });
+      await writeFile(path.join(repoPath, "file.txt"), "side\n");
+      await runGit(["add", "file.txt"], { cwd: repoPath });
+      await runGit(["commit", "-m", "side"], { cwd: repoPath });
+      await runGit(["checkout", "-q", "main"], { cwd: repoPath });
+      await writeFile(path.join(repoPath, "file.txt"), "main\n");
+      await runGit(["add", "file.txt"], { cwd: repoPath });
+      await runGit(["commit", "-m", "main"], { cwd: repoPath });
+      await expect(runGit(["merge", "side"], { cwd: repoPath })).rejects.toThrow();
+      await writeFile(path.join(repoPath, "file.txt"), "main and side\n");
+      await runGit(["add", "file.txt"], { cwd: repoPath });
+
+      const result = await stageChangesAndCommit(
+        repoPath,
+        { message: "merge side", files: "file.txt", skipEmpty: true, allowUnrelatedStaged: false },
+        false,
+      );
+
+      // A merge is not a diff to git, so the paths come from the first-parent
+      // comparison instead of an empty result that would read as "nothing".
+      expect(result).toEqual({ committed: true, subject: "merge side", paths: ["file.txt"] });
+    });
   });
 });

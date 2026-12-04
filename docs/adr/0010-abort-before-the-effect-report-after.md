@@ -1,6 +1,6 @@
 # 0010. Abort before the local effect, report after it
 
-- Status: Accepted
+- Status: Accepted, amended by [0023](0023-keep-the-output-and-expose-the-outcome.md)
 - Date: 2026-06-11
 - Introduced by: `6902b62` (add push to origin after commit), which both committed
   and warned on a failed push

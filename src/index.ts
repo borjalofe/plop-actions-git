@@ -32,6 +32,12 @@ import {
 } from "./schemas/git-worktree-config.js";
 import { worktreeAction } from "./worktree-action.js";
 
+export type { CommitResult } from "./lib/git-commit.js";
+export { commitStagedChanges } from "./lib/git-commit.js";
+export type { PushResult, UpstreamPushOutcome } from "./lib/git-push.js";
+export { pushActiveBranchToUpstream, pushCurrentBranch } from "./lib/git-push.js";
+export type { StageCommitConfig } from "./lib/git-stage.js";
+export { stageChangesAndCommit } from "./lib/git-stage.js";
 export type {
   GitCommitActionConfig,
   GitCommitConfig,
