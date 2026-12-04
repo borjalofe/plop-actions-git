@@ -8,6 +8,10 @@ import { type GitPushActionConfig, gitPushConfigSchema } from "./schemas/git-pus
  * Reuses the resolved-upstream single-ref push and soft-warning behavior of the
  * combined action; no local commits are created and the message wording is
  * push-only ("Push skipped: ..." / "Push failed: ...").
+ *
+ * `failOnPushError: true` throws the same text as an error instead of returning
+ * it, so a consumer that must not treat a failed publication as success gets a
+ * failed run. A skip is not a failure and is never promoted.
  */
 export async function pushAction(
   _answers: unknown,
@@ -15,6 +19,7 @@ export async function pushAction(
 ): Promise<string> {
   const parsed = gitPushConfigSchema.safeParse({
     path: config.path ?? process.cwd(),
+    failOnPushError: config.failOnPushError ?? false,
     verbose: config.verbose ?? false,
   });
 
@@ -22,7 +27,7 @@ export async function pushAction(
     throw new Error(`Invalid push config: ${formatZodError(parsed.error)}`);
   }
 
-  const { path: repoPath, verbose } = parsed.data;
+  const { path: repoPath, failOnPushError, verbose } = parsed.data;
 
   if (!(await isGitRepository(repoPath))) {
     throw new Error(`Not a git repository: ${repoPath}`);
@@ -34,5 +39,11 @@ export async function pushAction(
     return `Pushed to ${outcome.remote}/${outcome.remoteBranch}`;
   }
 
-  return `${outcome.skipped ? "Push skipped" : "Push failed"}: ${outcome.detail}`;
+  const message = `${outcome.skipped ? "Push skipped" : "Push failed"}: ${outcome.detail}`;
+
+  if (!outcome.skipped && failOnPushError) {
+    throw new Error(message);
+  }
+
+  return message;
 }

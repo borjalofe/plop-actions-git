@@ -2,7 +2,7 @@ import { runGit } from "./run-git.js";
 
 export type PushResult =
   | { ok: true; remote: string; remoteBranch: string }
-  | { ok: false; warning: string };
+  | { ok: false; skipped: boolean; warning: string };
 
 /**
  * Structured outcome of publishing the active branch to its configured
@@ -131,7 +131,8 @@ export async function pushActiveBranchToUpstream(
 /**
  * Combined-action view of `pushActiveBranchToUpstream`: soft warnings use the
  * gitCommit wording ("Committed; push skipped/failed: ...") because the branch
- * has already been committed when the push step runs.
+ * has already been committed when the push step runs. `skipped` is kept so a
+ * caller can tell a skip from a failure without reading the warning text.
  */
 export async function pushCurrentBranch(repoPath: string, verbose = false): Promise<PushResult> {
   const outcome = await pushActiveBranchToUpstream(repoPath, verbose);
@@ -140,5 +141,5 @@ export async function pushCurrentBranch(repoPath: string, verbose = false): Prom
   }
 
   const stage = outcome.skipped ? "push skipped" : "push failed";
-  return { ok: false, warning: `Committed; ${stage}: ${outcome.detail}` };
+  return { ok: false, skipped: outcome.skipped, warning: `Committed; ${stage}: ${outcome.detail}` };
 }

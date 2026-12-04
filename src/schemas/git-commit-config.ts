@@ -11,6 +11,10 @@ export const gitCommitConfigSchema = z
     // listed paths only. It has no meaning with `all: true`, which asks for the
     // whole index.
     allowUnrelatedStaged: z.boolean().default(false),
+    // Only the combined action pushes, so this has no meaning for `commit`.
+    // A failed push is reported and the run continues by default; strict mode
+    // fails the run, and a skipped push is not a failure in either mode.
+    failOnPushError: z.boolean().default(false),
     verbose: z.boolean().default(false),
     skipEmpty: z.boolean().default(true),
   })
@@ -26,6 +30,7 @@ export type GitCommitActionConfig = {
   files?: string | string[];
   all?: boolean;
   allowUnrelatedStaged?: boolean;
+  failOnPushError?: boolean;
   verbose?: boolean;
   skipEmpty?: boolean;
 };

@@ -15,6 +15,7 @@ export async function gitCommitAction(
     files,
     all,
     allowUnrelatedStaged,
+    failOnPushError,
   } = parseCommitConfig(config, "gitCommit");
 
   const committed = await stageChangesAndCommit(
@@ -35,6 +36,12 @@ export async function gitCommitAction(
 
   if (verbose) {
     console.warn(pushResult.warning);
+  }
+
+  // The commit already exists at this point: strict mode fails the run on the
+  // publication, never on the local history, and a skip is not a failure.
+  if (!pushResult.skipped && failOnPushError) {
+    throw new Error(pushResult.warning);
   }
 
   return pushResult.warning;

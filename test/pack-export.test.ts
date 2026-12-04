@@ -24,6 +24,8 @@ const NAMED_EXPORTS = [
   "gitWorktreeConfigSchema",
   "gitCommitConfigSchema",
   "gitPushConfigSchema",
+  "pushActiveBranchToUpstream",
+  "pushCurrentBranch",
 ];
 
 const cjsPath = fileURLToPath(new URL(`..${manifest.main?.replace(/^\./, "")}`, import.meta.url));

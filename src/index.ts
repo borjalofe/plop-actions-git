@@ -32,6 +32,8 @@ import {
 } from "./schemas/git-worktree-config.js";
 import { worktreeAction } from "./worktree-action.js";
 
+export type { PushResult, UpstreamPushOutcome } from "./lib/git-push.js";
+export { pushActiveBranchToUpstream, pushCurrentBranch } from "./lib/git-push.js";
 export type {
   GitCommitActionConfig,
   GitCommitConfig,

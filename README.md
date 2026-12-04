@@ -283,6 +283,7 @@ The `commit`, `commit-and-push` and `gitCommit` actions accept the same options:
 | `files` | `string \| string[]` | — | Stage only these paths |
 | `all` | `boolean` | — | Stage all changes with `git add -A` |
 | `allowUnrelatedStaged` | `boolean` | `false` | With `files`, commit the listed paths even when the index holds other staged paths |
+| `failOnPushError` | `boolean` | `false` | Fail the run when the push fails; ignored by `commit`, which never pushes |
 | `verbose` | `boolean` | `false` | Stream git output to the terminal |
 | `skipEmpty` | `boolean` | `true` | Resolve instead of failing when there is nothing to commit |
 
@@ -307,6 +308,7 @@ The `push` action accepts only:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `path` | `string` | `process.cwd()` | Repository path |
+| `failOnPushError` | `boolean` | `false` | Fail the run when the push fails instead of resolving with a warning |
 | `verbose` | `boolean` | `false` | Stream git output to the terminal |
 
 The `remote` action accepts:
@@ -340,6 +342,18 @@ The `worktree` action accepts:
 already exists on branch <branch>`.
 
 `push` returns `Pushed to <remote>/<remote-branch>` on success and `Push skipped: ...` or `Push failed: ...` when it resolves without publishing. The combined actions return `Committed and pushed to ...` on success, `Committed; push skipped/failed: ...` on soft warnings, and `Nothing to commit` when `skipEmpty` resolves an empty run.
+
+A failed push is a warning by default, because the branch has already been
+committed and a generator that publishes on a best-effort basis should not stop.
+Consumers that must not read a failed publication as success (CI, release
+pipelines) set `failOnPushError: true`: the run then throws an error carrying
+exactly the text the warning would have carried. A skipped push is not a
+failure in either mode, since nothing was attempted.
+
+A thrown error also means the structured outcome is unreachable through the
+return value. `pushActiveBranchToUpstream` and `pushCurrentBranch`, with the
+`UpstreamPushOutcome` and `PushResult` types, are exported from the package for
+callers that need to branch on `ok`, `skipped` and `detail` themselves.
 
 ## Pre-commit hooks
 
@@ -502,8 +516,10 @@ taken.
 
 The branch must have an upstream configured for the push to run: the `remote`
 action writes it from a URL you pass, and no action runs `push -u`, discovers a
-host or creates the repository there. Soft push failures vs strict CI. Package
-optimises interactive generators, not gatekeeping pipelines.
+host or creates the repository there. A failed push is a warning by default and
+an error with `failOnPushError: true`, so the same action serves an interactive
+generator and a pipeline, and the package still optimises interactive
+generators first.
 
 ## Evidence of quality
 
@@ -533,8 +549,7 @@ Security-release automation (Dependabot → patch bump → changelog → publish
 ## Next steps
 
 1. Optional explicit `remote` / `ref` config to override the branch upstream.
-2. Optional `failOnPushError` for CI-strict consumers.
-3. Optional opt-in to create the upstream (`push -u`) when none is configured.
+2. Optional opt-in to create the upstream (`push -u`) when none is configured.
 
 ## Development
 

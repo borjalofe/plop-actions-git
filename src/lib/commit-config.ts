@@ -8,8 +8,8 @@ import { formatZodError } from "./zod-error.js";
 /**
  * Shared config parsing for the `commit` and `gitCommit` (commit-and-push)
  * actions. Both consume the same contract (`message`, `files`|`all`,
- * `skipEmpty`, `allowUnrelatedStaged`), so a single parser enforces the
- * files/all exclusivity once.
+ * `skipEmpty`, `allowUnrelatedStaged`, `failOnPushError`), so a single parser
+ * enforces the files/all exclusivity once.
  * `actionName` only names the action in actionable validation errors.
  */
 export function parseCommitConfig(
@@ -22,6 +22,7 @@ export function parseCommitConfig(
     files: config.files,
     all: config.all,
     allowUnrelatedStaged: config.allowUnrelatedStaged ?? false,
+    failOnPushError: config.failOnPushError ?? false,
     verbose: config.verbose ?? false,
     skipEmpty: config.skipEmpty ?? true,
   });
