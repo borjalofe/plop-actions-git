@@ -494,7 +494,7 @@ Generators often run when the working tree did not change. Failing the whole Plo
 
 **Why warning on push failure instead of fail-hard?**
 
-Commit already happened. Aborting the generator after a network blip strands the user mid-flow. CI that needs strict push should call git itself or wrap the action.
+Commit already happened. Aborting the generator after a network blip strands the user mid-flow, so the warning is the default. CI that needs strict push sets `failOnPushError: true` and gets the same detail as a thrown error; ADR 0023 explains why the flag is opt-in and why the structured outcome is exported beside the message.
 
 **Why does `remote` write branch configuration instead of adding options to `push`?**
 

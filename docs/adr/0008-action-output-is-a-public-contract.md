@@ -1,6 +1,6 @@
 # 0008. Freeze the action output as a public contract
 
-- Status: Accepted
+- Status: Superseded by [0023](0023-keep-the-output-and-expose-the-outcome.md)
 - Date: 2026-06-11
 - Introduced by: `e580cdc` (implement gitCommit action handler), pinned by `978ce8b` (integration tests)
 
