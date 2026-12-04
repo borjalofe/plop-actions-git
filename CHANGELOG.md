@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `files`-scoped commit still completes a merge in progress. Git refuses a
   partial commit during a merge, and the run reaches that point only when nothing
   outside `files` is staged, so it commits the index instead.
+- `init` reports the real reason a repository path is unusable. A path denied by a
+  permission bit, a symlink loop, or an over-long name entry was reported as
+  `Repository path does not exist`, which sent the operator looking for a missing
+  directory. Only an absent entry keeps that message; every other failure names
+  the code the operating system returned, as in
+  `Repository path cannot be accessed (EACCES): <path>`.
 
 ## [0.2.1] - 2026-12-03
 

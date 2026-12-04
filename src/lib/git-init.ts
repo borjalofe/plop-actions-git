@@ -38,8 +38,8 @@ export async function initializeRepository(
   // path nor the problem. Name the path before git is ever started.
   try {
     await access(repoPath);
-  } catch {
-    throw new Error(`Repository path does not exist: ${repoPath}`);
+  } catch (error) {
+    throw new Error(describeAccessFailure(repoPath, error));
   }
 
   if (await isGitRepository(repoPath)) {
@@ -69,6 +69,27 @@ export async function initializeRepository(
   );
 
   return { kind: "initialized-and-committed", message: initialMessage };
+}
+
+/**
+ * The precheck exists because an unusable working directory would fail inside
+ * `git` with a message that names neither the path nor the reason. Reporting
+ * every failed `access` as absence would reintroduce that same defect one layer
+ * up: a path denied by a permission bit, a symlink loop, or an over-long name
+ * entry is present and unusable, not missing.
+ *
+ * Only `ENOENT` keeps the absence wording, because only `ENOENT` means absent.
+ * Everything else forwards the code the operating system reported, so the
+ * operator sees which failure to fix.
+ */
+function describeAccessFailure(repoPath: string, error: unknown): string {
+  const code = (error as NodeJS.ErrnoException).code;
+
+  if (code === "ENOENT") {
+    return `Repository path does not exist: ${repoPath}`;
+  }
+
+  return `Repository path cannot be accessed (${code ?? "unknown"}): ${repoPath}`;
 }
 
 /**
