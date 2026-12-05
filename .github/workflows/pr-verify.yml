@@ -1,0 +1,87 @@
+name: Spec conformance
+
+# CI cannot be read from inside CI. While this gate evaluates, its own check run is in
+# progress, and a red conclusion here would re-enter the next rollup as a red CI. So it
+# runs after CI finishes, ignores its own check, and always exits 0: the verdict lives in
+# the pull request comment, never in this job's conclusion.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: spec-conformance-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Spec conformance
+    # Fork pull requests never reach the write token: this job runs repository code.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          number="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --jq '.pull_requests[0].number // empty')"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          if [ -z "$number" ]; then
+            echo "This run has no pull request, so there is nothing to verify." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: steps.pr.outputs.number != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - if: steps.pr.outputs.number != ''
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - if: steps.pr.outputs.number != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - if: steps.pr.outputs.number != ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Publish the verdict
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set +e
+          python3 scripts/pr-verify/verify_pr.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --pr "$PR_NUMBER" \
+            --run-checks \
+            --work-tree "$GITHUB_WORKSPACE" \
+            --ignore-check "Spec conformance" \
+            --report spec-conformance.md \
+            --comment
+          code=$?
+          set -e
+          {
+            echo "### Spec conformance verdict (gate exit $code)"
+            echo
+            echo '```'
+            cat spec-conformance.md 2>/dev/null || echo "the gate wrote no report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
