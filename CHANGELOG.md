@@ -37,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory. Only an absent entry keeps that message; every other failure names
   the code the operating system returned, as in
   `Repository path cannot be accessed (EACCES): <path>`.
+- The CommonJS type declarations describe the callable entry point. `require`
+  returns the pack function at runtime, and the shipped `index.d.cts` described
+  the module as an object, so `import register = require("plop-actions-git")`
+  followed by `register(plop)` failed with `TS2349` in a TypeScript CommonJS
+  project. The declaration is now an `export =` of the call signature intersected
+  with every export, and `pnpm types:check` compiles a consumer fixture against
+  the built declarations so the shape cannot drift again.
 
 ## [0.2.1] - 2026-12-03
 

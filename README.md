@@ -72,7 +72,11 @@ directly: `plop.load("plop-actions-git")` inside a plopfile, `const register =
 require("plop-actions-git")` in CommonJS, or `import register from
 "plop-actions-git"` in ESM, the last two called as `register(plop)`. The action
 factories and the configuration schemas hang off the same function, so
-`require("plop-actions-git").initAction` resolves as well.
+`require("plop-actions-git").initAction` resolves as well. All three are typed:
+the shipped declarations describe the CommonJS value as callable, so
+`import register = require("plop-actions-git")` followed by `register(plop)`
+compiles in a CommonJS TypeScript project, and the named properties keep their
+types on the same value.
 
 The `await` in the example is not decoration. node-plop awaits the plopfile
 function but not a promise started inside it, and `plop.load` is asynchronous:

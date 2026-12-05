@@ -36,10 +36,11 @@ Status values used here:
 | [0017](0017-upgrade-the-development-toolchain.md) | 2026-11-30 | Upgrade the development toolchain and stop at TypeScript 6 | Accepted |
 | [0018](0018-declare-the-upstream-as-branch-configuration.md) | 2026-11-30 | Declare the upstream of a generated repository as branch configuration | Accepted |
 | [0019](0019-worktree-action.md) | 2026-11-30 | Give each work unit its own checkout with a worktree action | Accepted |
-| [0020](0020-make-the-entry-point-callable.md) | 2026-12-03 | Make the package entry point a callable action pack | Accepted |
+| [0020](0020-make-the-entry-point-callable.md) | 2026-12-03 | Make the package entry point a callable action pack | Accepted, amended by 0024 |
 | [0021](0021-publish-with-trusted-publishing.md) | 2026-12-03 | Publish from the workflow with trusted publishing | Accepted |
 | [0022](0022-confine-a-files-scoped-commit.md) | 2026-12-03 | Confine a files-scoped commit to its paths | Accepted |
 | [0023](0023-keep-the-output-and-expose-the-outcome.md) | 2026-12-04 | Keep the printed line and expose the structured outcome | Accepted |
+| [0024](0024-type-the-callable-commonjs-entry-point.md) | 2026-12-04 | Type the callable CommonJS entry point | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
@@ -72,6 +73,7 @@ that day they are ordered by the commit that introduced them:
 | `37ae23a` confine the commit and refuse unrelated staged paths | 0022 |
 | `4394dca` fail the run on a push error when asked | 0023 |
 | `7a0db1e` return a structured result from the commit call | 0023 |
+| `c77b0e4` type the callable CommonJS entry point | 0024 |
 
 ## Adding a record
 
