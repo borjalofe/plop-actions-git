@@ -2,20 +2,30 @@ name: Spec conformance
 
 # CI cannot be read from inside CI. While this gate evaluates, its own check run is in
 # progress, and a red conclusion here would re-enter the next rollup as a red CI. So it
-# runs after CI finishes, ignores its own check, and always exits 0: the verdict lives in
-# the pull request comment, never in this job's conclusion.
+# runs after CI finishes, ignores its own check, and always exits 0 after recording the
+# verdict: the verdict lives in the pull request comment, never in this job's conclusion.
+#
+# That discipline covers verdicts, not this workflow's own health. If the vendored gate
+# stops passing its own tests the step fails on purpose, because a broken gate that keeps
+# publishing cheerful comments is worse than a red check.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
 
 permissions:
+  # The pull request number normally comes from the event payload. The API fallback that
+  # resolves it from the run needs this, and a missing permission fails the step before any
+  # verdict exists.
+  actions: read
+  checks: read
   contents: read
   pull-requests: write
-  checks: read
 
+# One comment per pull request, so runs cancel per pull request and not per commit: two
+# interleaved runs would both create a comment and only the newest would be edited after.
 concurrency:
-  group: spec-conformance-${{ github.event.workflow_run.head_sha }}
+  group: spec-conformance-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 jobs:
@@ -32,9 +42,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          PAYLOAD_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
-          number="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
-            --jq '.pull_requests[0].number // empty')"
+          number="$PAYLOAD_NUMBER"
+          if [ -z "$number" ]; then
+            number="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+              --jq '.pull_requests[0].number // empty')"
+          fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
           if [ -z "$number" ]; then
             echo "This run has no pull request, so there is nothing to verify." >> "$GITHUB_STEP_SUMMARY"
@@ -45,6 +59,10 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+
+      - name: Run the gate's own tests
+        if: steps.pr.outputs.number != ''
+        run: python3 scripts/pr-verify/tests/test_verify_pr.py
 
       - if: steps.pr.outputs.number != ''
         uses: pnpm/action-setup@v4

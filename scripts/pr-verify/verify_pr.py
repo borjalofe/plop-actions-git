@@ -446,6 +446,13 @@ def claims_from(lines: list[str]) -> tuple[int | None, list[dict]]:
     return issue, claims
 
 
+# GitHub check conclusions, in one place: ci_state, filter_rollup and decide all read the same
+# vocabulary. STARTUP_FAILURE is a failing conclusion, not a flavour of unknown - a check that
+# exists but never started never passed.
+FAILING_STATES = {"FAILURE", "TIMED_OUT", "CANCELLED", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+PASSING_STATES = {"SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED"}
+
+
 def ci_state(rollup: list) -> tuple[str, list[dict]]:
     checks: list[dict] = []
     if not rollup:
@@ -455,9 +462,9 @@ def ci_state(rollup: list) -> tuple[str, list[dict]]:
     for entry in rollup:
         name = entry["name"]
         state = entry["state"]
-        if state in {"FAILURE", "TIMED_OUT", "CANCELLED", "ERROR", "ACTION_REQUIRED"}:
+        if state in FAILING_STATES:
             red = True
-        elif state not in {"SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED"}:
+        elif state not in PASSING_STATES:
             unknown = True
         checks.append({"name": name, "state": state or "UNKNOWN"})
     if red:
@@ -476,9 +483,6 @@ PULL_FIELDS = (
 def file_exists(repo: str, path: str, ref: str) -> bool:
     code, _ = run(["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}"])
     return code == 0
-
-
-FAILING_STATES = {"FAILURE", "TIMED_OUT", "CANCELLED", "ERROR", "ACTION_REQUIRED"}
 
 
 def filter_rollup(rollup: list, ignore: tuple[str, ...] = ()) -> tuple[list, list]:
@@ -811,8 +815,7 @@ def decide(report: dict) -> None:
         blockers.append("no closing issue in the pull request body")
 
     if report["ci"]["status"] == "red":
-        red = [c["name"] for c in report["ci"]["checks"] if c["state"] not in
-               {"SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED"}]
+        red = [c["name"] for c in report["ci"]["checks"] if c["state"] in FAILING_STATES]
         blockers.append("CI is red: " + ", ".join(red))
     elif report["ci"]["status"] in {"none", "unknown"}:
         escalations.append(f"CI state is {report['ci']['status']}, which is not green")

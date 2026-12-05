@@ -8,6 +8,10 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="${PR_VERIFY_SOURCE:-$HOME/.agents/skills/pr-verify}"
 mode="${1:-check}"
+case "$mode" in
+  --check) mode=check ;;
+  --refresh) mode=refresh ;;
+esac
 
 pairs=(
   "scripts/verify_pr.py:verify_pr.py"

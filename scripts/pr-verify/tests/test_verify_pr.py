@@ -525,6 +525,18 @@ class CiFilterTest(unittest.TestCase):
         verdict = report(ci={"status": "green", "checks": [], "ignored": ["Spec conformance"]})
         self.assertIn("ignoring Spec conformance", gate.render(verdict))
 
+    def test_every_failing_conclusion_survives_the_exclusion(self):
+        # STARTUP_FAILURE is a real failing conclusion, not a flavour of unknown: a check
+        # that exists but never started is red, and an ignored check must never be dropped
+        # while it is red, or the exclusion would hide exactly the failure it must expose.
+        for state in ("FAILURE", "TIMED_OUT", "CANCELLED", "ERROR", "ACTION_REQUIRED", "STARTUP_FAILURE"):
+            with self.subTest(state=state):
+                kept, dropped = gate.filter_rollup(
+                    [{"name": "Spec conformance", "state": state}], ("Spec conformance",)
+                )
+                self.assertEqual(dropped, [], f"{state} was dropped from the rollup")
+                self.assertEqual(gate.ci_state(kept)[0], "red", f"{state} did not read as red")
+
 
 class CommentTest(unittest.TestCase):
     """One comment per pull request, edited in place."""
