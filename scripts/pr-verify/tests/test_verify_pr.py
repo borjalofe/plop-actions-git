@@ -428,6 +428,26 @@ class BoilerplateTest(unittest.TestCase):
 class ContentJoinTest(unittest.TestCase):
     """Criterion identity survives an edit, and a quote is a claim."""
 
+    def test_a_labelled_checkbox_uses_its_label_as_the_id(self):
+        # `- [ ] S1 text` is the checkbox spelling of `- **S1** text`. Keeping the label in
+        # the text made every claim fail to join unless it repeated the label, which is what
+        # an identifier is for.
+        criteria = gate.criteria_from(["- [ ] S1 A pull request receives one comment."])
+        self.assertEqual(criteria[0]["id"], "S1")
+        self.assertEqual(criteria[0]["text"], "A pull request receives one comment.")
+
+    def test_a_labelled_checkbox_criterion_joins_a_plain_quote(self):
+        criteria = gate.criteria_from(
+            ["- [ ] S1 A pull request to main receives one comment, and a later push edits it."]
+        )
+        claims = [
+            {
+                "id": "C1",
+                "text": "A pull request to main receives one comment, and a later push edits it.",
+            }
+        ]
+        self.assertIs(gate.claim_for_text(criteria[0]["text"], claims, set()), claims[0])
+
     def test_a_checkbox_id_is_derived_from_text_not_position(self):
         first = gate.criteria_from(["- [ ] alpha criterion", "- [ ] beta criterion"])
         reordered = gate.criteria_from(["- [ ] beta criterion", "- [ ] alpha criterion"])
@@ -441,6 +461,27 @@ class ContentJoinTest(unittest.TestCase):
         text = "In-app view for supported types; graceful fallback otherwise"
         claims = [{"id": "X9", "text": text + " -- implemented in src/routes/view"}]
         self.assertIs(gate.claim_for_text(text, claims, set()), claims[0])
+
+    def test_a_quoted_criterion_is_not_evidence_of_itself(self):
+        # S4 of a real issue publishes the path of the file it is about. A claim that quotes
+        # it to join names that same path, and the gate read it as evidence present in the
+        # diff -- so the specification proved itself. Quoting the spec is not evidence.
+        criterion = "S4 `docs/spec.md` stays the source of truth"
+        claim = {
+            "id": "C4",
+            "text": criterion + " -- see `scripts/gate.py`",
+            "tests": [],
+            "names": [],
+        }
+        linked = gate.claim_for_text(criterion, [claim], set())
+        self.assertIs(linked, claim)
+        self.assertEqual(gate.named_files(gate.claim_evidence_text(linked)), ["scripts/gate.py"])
+
+    def test_a_quote_with_no_evidence_of_its_own_names_nothing(self):
+        criterion = "S4 `docs/spec.md` stays the source of truth"
+        claim = {"id": "C4", "text": criterion, "tests": [], "names": []}
+        self.assertIs(gate.claim_for_text(criterion, [claim], set()), claim)
+        self.assertEqual(gate.named_files(gate.claim_evidence_text(claim)), [])
 
     def test_a_short_criterion_never_joins_by_content(self):
         claims = [{"id": "X9", "text": "Tests green"}]

@@ -50,6 +50,11 @@ CRITERION_PATTERNS = [
     re.compile(r"^\s*[-*]\s+\*\*\[(?P<id>[A-Z]{1,3}\d{1,3})\]\*\*\s+(?P<text>.*)$"),
 ]
 CHECKBOX_PATTERN = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+(?P<text>.+)$")
+# A checkbox whose first word is already a label (`- [ ] S1 ...`) is the same convention as a
+# bold marker: the label is the id and the rest is the criterion. Without this the label stays
+# inside the text, and no claim could ever quote the criterion unless it repeated the label,
+# which is exactly what an identifier exists to avoid.
+CHECKBOX_LABEL_PATTERN = re.compile(r"^(?P<id>[A-Z]{1,3}\d{1,3})\b\s+(?P<rest>\S.*)$")
 CLOSING_PATTERN = re.compile(r"(?:Closes|Fixes|Resolves)\s+#(\d+)", re.IGNORECASE)
 COVERAGE_HEADER_PATTERN = re.compile(
     r"(?:spec|specification)\s+coverage(?:\s+from\s+#(\d+))?", re.IGNORECASE
@@ -220,6 +225,21 @@ def acceptance_lines(issue_lines: list[str]) -> list[str]:
     return section(issue_lines, ACCEPTANCE_HEADING)
 
 
+def claim_evidence_text(claim: dict) -> str:
+    """A claim without the criterion it quotes.
+
+    A claim joins a criterion it does not cite by identifier when it quotes the criterion
+    text. That criterion often names paths of its own, and quoting the specification is not
+    citing evidence: left in, the spec would prove itself. The quote is subtracted before
+    any evidence is read out of the claim.
+    """
+    text = claim.get("text") or ""
+    quoted = claim.get("quoted_criterion")
+    if quoted:
+        text = text.replace(quoted, " ")
+    return text
+
+
 def claim_for_text(criterion_text: str, claims: list[dict], taken: set[str]) -> dict | None:
     """Link a claim that quotes the criterion, when it cites no identifier.
 
@@ -234,6 +254,7 @@ def claim_for_text(criterion_text: str, claims: list[dict], taken: set[str]) -> 
         if claim["id"] in taken:
             continue
         if needle in normalise_title(claim["text"]).lower():
+            claim["quoted_criterion"] = criterion_text
             return claim
     return None
 
@@ -254,11 +275,19 @@ def criteria_from(lines: list[str]) -> list[dict]:
             continue
         box = CHECKBOX_PATTERN.match(line)
         if box:
-            active = {
-                "id": "",
-                "text": box.group("text").strip(),
-                "convention": "checkbox",
-            }
+            label = CHECKBOX_LABEL_PATTERN.match(box.group("text").strip())
+            if label:
+                active = {
+                    "id": label.group("id"),
+                    "text": label.group("rest").strip(),
+                    "convention": "checkbox",
+                }
+            else:
+                active = {
+                    "id": "",
+                    "text": box.group("text").strip(),
+                    "convention": "checkbox",
+                }
             found.append(active)
             continue
         if active is not None:
@@ -268,7 +297,7 @@ def criteria_from(lines: list[str]) -> list[dict]:
             elif line.startswith((" ", "\t")) or not stripped.startswith(("-", "*")):
                 active["text"] = f"{active['text']} {stripped}".strip()
     for criterion in found:
-        if criterion.get("convention") == "checkbox":
+        if criterion.get("convention") == "checkbox" and not criterion["id"]:
             # A positional id renumbers every later criterion when the issue is edited,
             # so a claim could never cite one safely. The handle comes from the text.
             criterion["id"] = "CB" + text_handle(criterion["text"])
@@ -641,15 +670,20 @@ def build(
             report["criteria"].append(verdict)
             continue
         matched.add(claim["id"])
-        verdict["tests"] = claim["tests"]
-        named = claim["tests"] or named_files(claim["text"], criterion["text"])
+        # Everything read as evidence must appear in the claim's own words. Tokens harvested
+        # from the whole text would include the criterion the claim quotes, and a criterion
+        # that names a path would then count as evidence of its own satisfaction.
+        evidence = claim_evidence_text(claim)
+        cited_tests = [token for token in claim["tests"] if token in evidence]
+        verdict["tests"] = cited_tests
+        named = cited_tests or named_files(evidence)
         resolved: dict[str, str] = {}
-        if not claim["tests"]:
+        if not cited_tests:
             resolved, unresolved = resolve_quoted_names(
                 repo,
                 report["target"]["head_sha"],
                 loaded["changed"],
-                name_candidates(claim["text"], claim["names"]),
+                name_candidates(evidence, claim["names"]),
                 work_tree,
                 text_cache,
             )
@@ -667,9 +701,11 @@ def build(
                     "cited names with no registered test: "
                     + ", ".join(f'"{name}"' for name in unresolved)
                 )
-        test_evidence = bool(claim["tests"] or resolved)
+        test_evidence = bool(cited_tests or resolved)
         if not named:
-            named = adr_paths([claim["text"], criterion["text"]], loaded["changed"])
+            # The criterion is part of the record, not of the claim: a decision record it
+            # mentions is not evidence the claim produced.
+            named = adr_paths([evidence], loaded["changed"])
         if not named:
             verdict["reasons"].append(
                 "claim names no file this gate can check"
