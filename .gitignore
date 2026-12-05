@@ -7,3 +7,6 @@ coverage/
 odd/
 .atl/
 .skill-registry.cache.json
+
+# Bytecode from the vendored gate
+__pycache__/
