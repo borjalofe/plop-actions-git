@@ -41,6 +41,7 @@ Status values used here:
 | [0022](0022-confine-a-files-scoped-commit.md) | 2026-12-03 | Confine a files-scoped commit to its paths | Accepted |
 | [0023](0023-keep-the-output-and-expose-the-outcome.md) | 2026-12-04 | Keep the printed line and expose the structured outcome | Accepted |
 | [0024](0024-type-the-callable-commonjs-entry-point.md) | 2026-12-04 | Type the callable CommonJS entry point | Accepted |
+| [0025](0025-release-from-a-version-bump-on-main.md) | 2026-12-06 | Release from a version bump on main | Accepted |
 
 0010 states the rule that explains why 0003, 0006, 0007, 0008 and 0013 throw while
 0011 reports: the commit is the only local effect, so nothing before it warns and
@@ -74,6 +75,7 @@ that day they are ordered by the commit that introduced them:
 | `4394dca` fail the run on a push error when asked | 0023 |
 | `7a0db1e` return a structured result from the commit call | 0023 |
 | `c77b0e4` type the callable CommonJS entry point | 0024 |
+| `d81c405` guard the artifact and release a version bump | 0025 |
 
 ## Adding a record
 
