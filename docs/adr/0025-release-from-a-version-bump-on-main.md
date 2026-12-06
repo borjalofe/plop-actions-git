@@ -43,8 +43,9 @@ A changed version is the release signal. The second job requires the changelog
 section for that version, runs the full check, creates the annotated tag and the
 GitHub Release whose body is exactly that section, then publishes to npm with
 provenance. Both jobs are restricted to `push` on `refs/heads/main`, and
-`contents: write` is granted to the job, so a `pull_request` run keeps a read-only
-token.
+`contents: write` is granted to the job. This change therefore adds no write
+permission to a `pull_request` run: that level stays the repository default, and the
+workflow declares nothing above it.
 
 `release.yml` is untouched. A human release still publishes, and still refuses a
 tag whose version disagrees with `package.json` or that is not on `main`.
