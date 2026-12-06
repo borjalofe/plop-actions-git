@@ -7,3 +7,9 @@ coverage/
 odd/
 .atl/
 .skill-registry.cache.json
+
+# Bytecode from the vendored gate
+__pycache__/
+
+# Report written by the spec-conformance workflow
+spec-conformance.md
