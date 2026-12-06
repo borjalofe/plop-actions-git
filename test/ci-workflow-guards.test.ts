@@ -127,14 +127,28 @@ describe("release on a version change", () => {
 
   it("gates on the full check before it tags, releases, and publishes", () => {
     const check = RELEASE_JOB.indexOf("run: pnpm check");
+    const notes = RELEASE_JOB.indexOf("node scripts/release-notes.mjs");
     const tag = RELEASE_JOB.indexOf("git tag -a");
     const release = RELEASE_JOB.indexOf("gh release create");
     const publish = RELEASE_JOB.indexOf("pnpm publish");
 
     expect(check).toBeGreaterThan(-1);
-    expect(tag).toBeGreaterThan(check);
+    expect(notes).toBeGreaterThan(check);
+    expect(tag).toBeGreaterThan(notes);
     expect(release).toBeGreaterThan(tag);
     expect(publish).toBeGreaterThan(release);
+  });
+
+  it("gates every step after the resolution on the release being due", () => {
+    const resolve = step(RELEASE_JOB, "Resolve whether the release is due");
+    const tail = RELEASE_JOB.slice(RELEASE_JOB.indexOf(resolve) + resolve.length);
+    const names = [...tail.matchAll(/^\s*- name: (.+)$/gm)].map((match) => match[1].trim());
+
+    expect(names.length).toBe(6);
+
+    for (const name of names) {
+      expect(step(tail, name)).toContain("if: steps.version.outputs.released == 'true'");
+    }
   });
 
   it("pins an npm that speaks OIDC, and publishes with provenance", () => {
