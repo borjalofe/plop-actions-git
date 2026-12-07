@@ -32,3 +32,185 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # dist/ is not tracked, so "did the artifact change" cannot be answered by a
+  # diff of committed files: the only honest signal is the built tree. Both
+  # commits are built here, and both are built in this same directory on
+  # purpose. A worktree or a second checkout would put the two builds at
+  # different absolute paths, which a sourcemap can turn into a phantom change.
+  dist-without-version-bump:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Resolve the two versions
+        id: versions
+        run: |
+          if ! git rev-parse --verify --quiet 'HEAD^1^{commit}' > /dev/null; then
+            echo "root=true" >> "$GITHUB_OUTPUT"
+            echo "The pushed commit has no parent, so there is no artifact to compare."
+            exit 0
+          fi
+
+          echo "root=false" >> "$GITHUB_OUTPUT"
+          echo "pushed_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "pushed=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "base=$(git show 'HEAD^1:package.json' | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")" >> "$GITHUB_OUTPUT"
+
+      - name: Build the pushed commit
+        if: steps.versions.outputs.root == 'false'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          cp -a dist "$RUNNER_TEMP/dist-pushed"
+
+      - name: Build the parent commit
+        if: steps.versions.outputs.root == 'false'
+        run: |
+          git checkout --detach --quiet 'HEAD^1'
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Refuse a changed artifact without a version bump
+        if: steps.versions.outputs.root == 'false'
+        env:
+          BASE_VERSION: ${{ steps.versions.outputs.base }}
+          PUSHED_VERSION: ${{ steps.versions.outputs.pushed }}
+          PUSHED_SHA: ${{ steps.versions.outputs.pushed_sha }}
+        run: |
+          base_sha="$(git rev-parse --short HEAD)"
+          pushed_sha="$PUSHED_SHA"
+
+          if diff -r dist "$RUNNER_TEMP/dist-pushed" > /dev/null; then
+            echo "dist is unchanged between $base_sha and $pushed_sha."
+            exit 0
+          fi
+
+          if [ "$BASE_VERSION" = "$PUSHED_VERSION" ]; then
+            echo "dist changed between $base_sha and $pushed_sha, but package.json is still $PUSHED_VERSION."
+            echo "Bump the version and add its CHANGELOG section, or revert the change that alters the artifact."
+            exit 1
+          fi
+
+          echo "dist changed from $BASE_VERSION to $PUSHED_VERSION."
+
+  # Publishing is driven by the version, not by a person remembering to create a
+  # release. The publish has to happen in this job: a tag and a release created
+  # with GITHUB_TOKEN cannot start another workflow, and release.yml would skip a
+  # release authored by github-actions[bot] even if it could. The permissions stay
+  # at job level so a pull_request run keeps a read-only token.
+  release-on-version-change:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    concurrency:
+      group: release-on-version-change
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tag check below resolves an existing tag to its commit, and the
+          # ancestry of a release needs the full history behind it.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # One step resolves everything the rest of the job branches on: a value
+      # written by a later step would land in that step's own namespace and could
+      # never switch off the steps that already ran.
+      - name: Resolve whether the release is due
+        id: version
+        run: |
+          if ! git rev-parse --verify --quiet 'HEAD^1^{commit}' > /dev/null; then
+            echo "The pushed commit has no parent, so there is no version to compare."
+            exit 0
+          fi
+
+          base="$(git show 'HEAD^1:package.json' | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")"
+          head="$(node -p "require('./package.json').version")"
+
+          if [ "$base" = "$head" ]; then
+            echo "package.json is still $head; nothing is released."
+            exit 0
+          fi
+
+          tag="v$head"
+
+          if git rev-parse --verify --quiet "refs/tags/$tag^{commit}" > /dev/null; then
+            tagged="$(git rev-parse "refs/tags/$tag^{commit}")"
+
+            if [ "$tagged" = "$(git rev-parse HEAD)" ]; then
+              echo "$tag already points at this commit; the release is done."
+              exit 0
+            fi
+
+            echo "$tag already exists on $tagged, which is not this commit ($(git rev-parse HEAD))."
+            exit 1
+          fi
+
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "version=$head" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "package.json moved from $base to $head."
+
+      - name: Install dependencies
+        if: steps.version.outputs.released == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, test, and build
+        if: steps.version.outputs.released == 'true'
+        run: pnpm check
+
+      - name: Extract release notes
+        if: steps.version.outputs.released == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Create tag and GitHub release
+        if: steps.version.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $VERSION"
+          git push origin "$TAG"
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      # Trusted publishing needs an npm that speaks OIDC, and Node 22 still ships
+      # npm 10.9.x, so the floor is pinned here instead of inherited from the
+      # runner image.
+      - name: Install npm with trusted publishing support
+        if: steps.version.outputs.released == 'true'
+        run: npm install --global npm@^11.5.1
+
+      - name: Publish to npm
+        if: steps.version.outputs.released == 'true'
+        run: pnpm publish --access public --no-git-checks --provenance
