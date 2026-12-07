@@ -112,6 +112,29 @@ describe("release on a version change", () => {
     expect(RELEASE_JOB).toContain("if: steps.version.outputs.released == 'true'");
   });
 
+  it("decides before it sets up the toolchain", () => {
+    const resolve = RELEASE_JOB.indexOf(step(RELEASE_JOB, "Resolve whether the release is due"));
+    const pnpmSetup = RELEASE_JOB.indexOf("pnpm/action-setup");
+    const nodeSetup = RELEASE_JOB.indexOf("actions/setup-node");
+
+    expect(resolve).toBeGreaterThan(-1);
+    expect(resolve).toBeLessThan(pnpmSetup);
+    expect(resolve).toBeLessThan(nodeSetup);
+
+    // A cache configured before the decision sends setup-node looking for a
+    // pnpm store that a skipped install never creates, and its post step fails
+    // the job with "Path Validation Error". Both setup steps wait for it.
+    const setups = RELEASE_JOB.split(/\n(?= {6}- )/).filter((entry) =>
+      /pnpm\/action-setup@v4|actions\/setup-node@v4/.test(entry),
+    );
+
+    expect(setups.length).toBe(2);
+
+    for (const setup of setups) {
+      expect(setup).toContain("if: steps.version.outputs.released == 'true'");
+    }
+  });
+
   it("releases once for a tag that already points at this commit, and fails on any other", () => {
     const resolve = step(RELEASE_JOB, "Resolve whether the release is due");
     expect(resolve).toContain("refs/tags/$tag^{commit}");
