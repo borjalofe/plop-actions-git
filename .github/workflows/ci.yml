@@ -127,16 +127,13 @@ jobs:
           # ancestry of a release needs the full history behind it.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
-
+      # Nothing is set up before the job knows it has work to do. A cache
+      # configured for a job that skips its install sends setup-node looking
+      # for a pnpm store that was never created, and its post step fails the
+      # job with "Path Validation Error". The decision comes first and every
+      # setup step is switched on by it. This step needs only git and the node
+      # the runner image already provides, because all it does is read two
+      # versions and write three outputs.
       # One step resolves everything the rest of the job branches on: a value
       # written by a later step would land in that step's own namespace and could
       # never switch off the steps that already ran.
@@ -174,6 +171,18 @@ jobs:
           echo "version=$head" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "package.json moved from $base to $head."
+
+      - uses: pnpm/action-setup@v4
+        if: steps.version.outputs.released == 'true'
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.released == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
         if: steps.version.outputs.released == 'true'
